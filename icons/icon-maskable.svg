@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#2b4585"/>
+      <stop offset="60%" stop-color="#14213d"/>
+      <stop offset="100%" stop-color="#0b1330"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="52%" r="40%">
+      <stop offset="0%" stop-color="#ffc53d" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#ffc53d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bRed" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#ff9aa6"/>
+      <stop offset="40%" stop-color="#ef4f5f"/>
+      <stop offset="100%" stop-color="#9e1427"/>
+    </radialGradient>
+    <radialGradient id="bGold" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#fff3b0"/>
+      <stop offset="42%" stop-color="#ffc53d"/>
+      <stop offset="100%" stop-color="#b57100"/>
+    </radialGradient>
+    <radialGradient id="bGreen" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#8ff7cf"/>
+      <stop offset="42%" stop-color="#35c28f"/>
+      <stop offset="100%" stop-color="#0f6b4b"/>
+    </radialGradient>
+    <radialGradient id="bBlue" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#a8d5ff"/>
+      <stop offset="42%" stop-color="#4a9dff"/>
+      <stop offset="100%" stop-color="#184b9e"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Full-bleed background for Android adaptive / maskable icon -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="260" r="190" fill="url(#glow)"/>
+
+  <!-- Safe-zone artwork (scaled cleanly inside center 72% circle) -->
+  <g transform="translate(256,262) scale(0.76) translate(-256,-262)">
+    <path d="M 32,94 Q 256,154 480,94" fill="none" stroke="#7d8bc7" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="96" cy="110" r="13" fill="#ffc53d"/>
+    <circle cx="176" cy="122" r="13" fill="#ef4f5f"/>
+    <circle cx="256" cy="126" r="13" fill="#35c28f"/>
+    <circle cx="336" cy="122" r="13" fill="#ffc53d"/>
+    <circle cx="416" cy="110" r="13" fill="#4a9dff"/>
+
+    <circle cx="176" cy="236" r="76" fill="url(#bRed)" stroke="#fff4dc" stroke-opacity="0.3" stroke-width="4"/>
+    <ellipse cx="148" cy="204" rx="22" ry="13" transform="rotate(-30 148 204)" fill="#fff" opacity="0.72"/>
+
+    <circle cx="336" cy="236" r="76" fill="url(#bGreen)" stroke="#fff4dc" stroke-opacity="0.3" stroke-width="4"/>
+    <ellipse cx="308" cy="204" rx="22" ry="13" transform="rotate(-30 308 204)" fill="#fff" opacity="0.72"/>
+
+    <circle cx="192" cy="354" r="64" fill="url(#bBlue)" stroke="#fff4dc" stroke-opacity="0.3" stroke-width="4"/>
+    <ellipse cx="168" cy="328" rx="18" ry="10" transform="rotate(-30 168 328)" fill="#fff" opacity="0.7"/>
+
+    <circle cx="272" cy="332" r="88" fill="url(#bGold)" stroke="#fff8d6" stroke-opacity="0.55" stroke-width="5"/>
+    <ellipse cx="238" cy="294" rx="26" ry="15" transform="rotate(-30 238 294)" fill="#fff" opacity="0.82"/>
+    <path d="M 272,282 L 285,316 L 320,319 L 293,341 L 302,376 L 272,356 L 242,376 L 251,341 L 224,319 L 259,316 Z" fill="#fff7db" stroke="#b57100" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+</svg>

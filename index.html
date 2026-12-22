@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title>Letup Pasar Malam</title>
+  <meta name="description" content="Game tembak gelembung bergaya arcade bertema pasar malam. Mainkan 20 level, mode Endless Roguelike, Turnamen vs AI, hingga Multiplayer!">
+  <meta name="theme-color" content="#0b1330">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Letup Pasar">
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="splash" id="splash" aria-label="chambaqed">
+    <div class="lamps"><i></i><i></i><i></i><i></i><i></i></div>
+    <b>chambaqed</b>
+    <div class="lamps"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <div class="bgfx" id="bgfx" aria-hidden="true">
+    <div class="rays"></div>
+    <div class="gl"></div>
+    <div class="fw" id="bgFw"></div>
+    <div class="tent"></div>
+    <div class="tent2"></div>
+  </div>
+
+  <div class="app">
+    <header>
+      <div class="stat"><small id="modeLabel">Mode</small><b id="info">–</b></div>
+      <div class="stat"><small>Skor</small><b id="score">0</b></div>
+      <div class="stat"><small>Rekor</small><b id="best">0</b></div>
+    </header>
+    <div id="top" hidden>
+      <button id="bPause" aria-label="Jeda">❚❚</button>
+      <div id="obj" hidden>
+        <div class="bt" id="objBintang" role="img"></div>
+        <div class="jam"><small>Waktu</small><strong id="objWaktu">0:00</strong></div>
+        <div class="ket"><b>Bersihkan semua bola</b><span id="objTarget"></span></div>
+      </div>
+      <button id="bSkill" tabindex="-1" class="off">★ Skill</button>
+    </div>
+    <div class="arena">
+      <main class="stage">
+        <div id="meBox">
+          <canvas id="meFace" width="128" height="128"></canvas>
+          <div class="who"><b id="meName"></b><span id="meSkill"></span></div>
+        </div>
+        <canvas id="game" aria-label="Arena permainan"></canvas>
+        <div class="menu" id="menu"></div>
+        <button id="bMus" aria-pressed="true" title="Musik"></button>
+        <button id="bFx" aria-pressed="true" title="Efek penuh"></button>
+      </main>
+      <aside id="cpuBox" hidden>
+        <div class="hd">
+          <canvas id="cpuFace" width="128" height="128"></canvas>
+          <div class="who">
+            <b id="cpuName"></b>
+            <span id="cpuSkill"></span>
+            <div class="meter"><i id="cpuMeter"></i></div>
+          </div>
+        </div>
+        <div id="foes" hidden></div>
+        <canvas id="cpu" width="320" height="520" aria-label="Papan lawan"></canvas>
+      </aside>
+    </div>
+    <div id="skbar" hidden></div>
+  </div>
+
+  <script src="js/bgfx.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/app-bridge.js"></script>
+</body>
+</html>
