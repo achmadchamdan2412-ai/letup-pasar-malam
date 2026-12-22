@@ -1880,7 +1880,7 @@ function drawSimba(g,t,arm,look){
  P(or,-7,-27,-3,-36,1,-28,5,-37,9,-28,13,-34,13,-25)}
 /* ---------- sprite karakter pixelated anime bergaya Bust-A-Move '99 (Idle, Attack, Scared) ---------- */
 const PIXEL_CHARS=true;
-const PIX_CHAR=Array.from({length:16},(_,i)=>{const im=new Image();im.onload=()=>{if(typeof draw==='function'&&!document.hidden&&typeof me!=='undefined')draw(performance.now())};im.src='assets/chars/char-'+i+'.png?v=1.0.5';return im});
+const PIX_CHAR=Array.from({length:16},(_,i)=>{const im=new Image();im.onload=()=>{if(typeof draw==='function'&&!document.hidden&&typeof me!=='undefined')draw(performance.now())};im.src='assets/chars/char-'+i+'.png?v=1.0.7';return im});
 const PIX_GLOW=['rgba(79,214,138,','rgba(255,143,184,','rgba(217,160,102,','rgba(255,154,46,','rgba(160,140,255,','rgba(255,226,119,','rgba(150,225,255,','rgba(255,110,60,','rgba(190,90,255,','rgba(90,210,160,','rgba(255,110,150,','rgba(255,200,80,','rgba(255,170,70,','rgba(255,110,160,','rgba(255,40,70,','rgba(74,222,128,'];
 function drawChar(g,id,t,arm,look,noGlow,pose){
  const sp=PIXEL_CHARS&&PIX_CHAR[id];
