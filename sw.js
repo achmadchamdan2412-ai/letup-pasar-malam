@@ -1,9 +1,9 @@
-const CACHE_NAME = 'letup-pasar-malam-v1.0.0';
+const CACHE_NAME = 'letup-pasar-malam-v1.0.1';
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
-  './manifest.webmanifest',
+  './manifest.json',
   './css/fonts.css',
   './css/style.css',
   './js/bgfx.js',

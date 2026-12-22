@@ -322,6 +322,7 @@ header .stat b{font-size:19px;line-height:1.15}
 }
 
 /* ---------- PWA & Mobile App UI additions ---------- */
+.menu .mini{flex-wrap:wrap;gap:8px}
 .menu #mInstall{flex:none;padding:5px 12px;font-size:11px;background:var(--lamp);color:#241a00;animation:none}
 .menu #mInstall[hidden]{display:none}
 .app-toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%) translateY(16px);z-index:10000;background:rgba(14,22,44,.94);color:var(--ink);border:1px solid rgba(255,197,61,.45);border-radius:999px;padding:10px 18px;font:700 13px/1.2 var(--body);box-shadow:0 8px 24px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}

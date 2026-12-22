@@ -2088,6 +2088,8 @@ requestAnimationFrame(t=>{prev=t;frame(t)});
 window.LPM_APP = {
   getState: () => state,
   isHome: () => state === 'menu' && $('menu') && $('menu').classList.contains('home') && !$('menu').hidden,
+  showMenu: (html, cls) => showMenu(html, cls),
+  home: () => home(),
   pauseIfPlaying: () => { if (state === 'play' && !NET) pause(); },
   suspendAudio: () => { try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {} },
   resumeAudio: () => { try { if (ac && ac.state === 'suspended') ac.resume(); } catch (e) {} },
