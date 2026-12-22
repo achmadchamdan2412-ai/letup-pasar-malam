@@ -1,4 +1,4 @@
-const CACHE_NAME = 'letup-pasar-malam-v1.0.3';
+const CACHE_NAME = 'letup-pasar-malam-v1.0.4';
 
 const PRECACHE_ASSETS = [
   './',
@@ -46,7 +46,15 @@ const PRECACHE_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then((cache) => Promise.all(
+        PRECACHE_ASSETS.map((url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((res) => {
+              if (!res.ok) throw new Error('Precache failed: ' + url);
+              return cache.put(url, res);
+            })
+        )
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -74,31 +82,25 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Biarkan request lintas-domain (seperti PeerJS signaling/CDN) langsung ke jaringan
   if (url.origin !== self.location.origin) return;
 
-  // Navigasi dokumen: coba cache dulu agar instan/offline, sambil perbarui di latar belakang
   if (req.mode === 'navigate') {
     event.respondWith(
-      caches.match('./index.html').then((cached) => {
-        const netFetch = fetch(req)
-          .then((res) => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
-            }
-            return res;
-          })
-          .catch(() => cached);
-        return cached || netFetch;
-      })
+      fetch(new Request(req.url, { cache: 'no-cache' }))
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match('./index.html'))
     );
     return;
   }
 
-  // Aset lokal: cache-first dengan fallback jaringan
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
         if (res && res.ok && res.type === 'basic') {
