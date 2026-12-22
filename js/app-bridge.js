@@ -28,6 +28,20 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), duration);
   }
 
+  /* ---------- Auto-Update & Auto-Reload PWA ---------- */
+  let pendingReload = false;
+  let reloading = false;
+  let swReg = null;
+
+  function applyPendingReload() {
+    if (!pendingReload || reloading) return;
+    const app = window.LPM_APP;
+    if (app && app.getState && app.getState() === 'play') return;
+    reloading = true;
+    showToast('Memperbarui ke versi terbaru…', 1500);
+    setTimeout(() => location.reload(), 450);
+  }
+
   /* ---------- Panduan Pasang Aplikasi (Fallback saat prompt otomatis belum aktif) ---------- */
   function openInstallGuide() {
     const app = window.LPM_APP;
@@ -64,10 +78,14 @@
   let deferredInstallPrompt = null;
 
   function syncInstallButton() {
+    if (pendingReload) {
+      applyPendingReload();
+      return;
+    }
+
     const btn = document.getElementById('mInstall');
     if (!btn) return;
 
-    // Sembunyikan hanya jika sudah berjalan di dalam aplikasi terpasang (Android/PWA standalone)
     if (isStandalone()) {
       btn.hidden = true;
       return;
@@ -110,15 +128,31 @@
 
   /* ---------- Service Worker (Web / PWA saja; di native aset sudah lokal) ---------- */
   if (!isNative && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      pendingReload = true;
+      const app = window.LPM_APP;
+      if (app && app.getState && app.getState() === 'play') {
+        showToast('Versi baru siap — diterapkan otomatis saat kembali ke menu.', 3200);
+      } else {
+        applyPendingReload();
+      }
+    });
+
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').then((reg) => {
+        swReg = reg;
+        if (reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           if (!nw) return;
           nw.addEventListener('statechange', () => {
             if (nw.state === 'installed' && navigator.serviceWorker.controller) {
               nw.postMessage({ type: 'SKIP_WAITING' });
-              showToast('Pembaruan aplikasi siap — muat ulang untuk menerapkan.', 3500);
             }
           });
         });
@@ -126,14 +160,15 @@
     });
   }
 
-  /* ---------- Lifecycle Audio saat Pindah Aplikasi / Tab ---------- */
+  /* ---------- Lifecycle Audio & Cek Update saat Pindah Aplikasi / Tab ---------- */
   document.addEventListener('visibilitychange', () => {
     const app = window.LPM_APP;
-    if (!app) return;
     if (document.hidden) {
-      app.suspendAudio();
+      if (app) app.suspendAudio();
     } else {
-      app.resumeAudio();
+      if (app) app.resumeAudio();
+      if (swReg) swReg.update().catch(() => {});
+      applyPendingReload();
     }
   });
 
