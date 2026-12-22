@@ -1,4 +1,4 @@
-const CACHE_NAME = 'letup-pasar-malam-v1.0.1';
+const CACHE_NAME = 'letup-pasar-malam-v1.0.2';
 
 const PRECACHE_ASSETS = [
   './',
@@ -11,6 +11,22 @@ const PRECACHE_ASSETS = [
   './js/app-bridge.js',
   './vendor/peerjs.min.js',
   './assets/home-bg.jpg',
+  './assets/chars/char-0.png',
+  './assets/chars/char-1.png',
+  './assets/chars/char-2.png',
+  './assets/chars/char-3.png',
+  './assets/chars/char-4.png',
+  './assets/chars/char-5.png',
+  './assets/chars/char-6.png',
+  './assets/chars/char-7.png',
+  './assets/chars/char-8.png',
+  './assets/chars/char-9.png',
+  './assets/chars/char-10.png',
+  './assets/chars/char-11.png',
+  './assets/chars/char-12.png',
+  './assets/chars/char-13.png',
+  './assets/chars/char-14.png',
+  './assets/chars/char-15.png',
   './fonts/lilita-one-400-latin-ext-1.woff2',
   './fonts/lilita-one-400-latin-2.woff2',
   './fonts/nunito-600-latin-ext-3.woff2',

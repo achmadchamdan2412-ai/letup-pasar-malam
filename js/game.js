@@ -500,9 +500,10 @@ function resultAnim(win){const c=$('rFace');if(!c)return;const g=c.getContext('2
 const recDiff=()=>{for(let d=0;d<3;d++)if(!(store.bosses||[]).includes(BASE+d))return d;return 2};
 
 /* ---------- layar pilih karakter ---------- */
-function face(c,id,sil){const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
- g.setTransform(c.width/84,0,0,c.width/84,c.width/2,c.height/2);drawChar(g,id,0,0,0);
- if(sil){g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.globalCompositeOperation='source-over'}}
+function face(c,id,sil){if(!c)return;const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
+ g.setTransform(c.width/84,0,0,c.width/84,c.width/2,c.height/2);drawChar(g,id,0,0,0,!!sil);
+ if(sil){g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.globalCompositeOperation='source-over'}
+ const sp=typeof PIX_CHAR!=='undefined'&&PIX_CHAR[id];if(sp&&!sp.complete){sp.addEventListener('load',()=>{if(c.isConnected)face(c,id,sil)},{once:true})}}
 const ORDER=[0,1,2,3,4,5,12,6,7,8,9,10,11,13,14,15]; // Simba terbuka sejak awal, Medusa terbuka setelah level 20
 function cards(sel,skip=-1){return `<div class="cards" id="cs">${ORDER.map(i=>{const c=CHARS[i];return i===skip?'':`<button data-i="${i}" aria-pressed="${i===sel}" ${open_(i)?'':'disabled data-lock="1"'}><canvas width="128" height="128"></canvas>${open_(i)?c.n:'???'}</button>`}).join('')}</div>`}
 const detail=()=>`<div class="cd" id="cd"><canvas id="cprev" width="256" height="256"></canvas><div><b id="cdn"></b><div id="cdt"></div></div></div>`;
@@ -1868,7 +1869,36 @@ function drawSimba(g,t,arm,look){
  L(ink,1.4,()=>{g.moveTo(2,2.6);g.lineTo(2,4.5);g.moveTo(-3,5.5);g.quadraticCurveTo(-.5,8,2,4.5);g.quadraticCurveTo(4.5,8,7,5.5)});
  L('rgba(255,255,255,.85)',1.1,()=>{for(const[y,dy]of[[0,-2],[3,1],[6,4]]){g.moveTo(-12,y);g.lineTo(-27,y+dy);g.moveTo(16,y);g.lineTo(31,y+dy)}});
  P(or,-7,-27,-3,-36,1,-28,5,-37,9,-28,13,-34,13,-25)}
-function drawChar(g,id,t,arm,look){
+/* ---------- sprite karakter pixelated anime (16 karakter, gaya poster beranda) ---------- */
+const PIXEL_CHARS=true;
+const PIX_CHAR=Array.from({length:16},(_,i)=>{const im=new Image();im.decoding='async';im.src='assets/chars/char-'+i+'.png';return im});
+const PIX_GLOW=['rgba(79,214,138,','rgba(255,143,184,','rgba(217,160,102,','rgba(255,154,46,','rgba(160,140,255,','rgba(255,226,119,','rgba(150,225,255,','rgba(255,110,60,','rgba(190,90,255,','rgba(90,210,160,','rgba(255,110,150,','rgba(255,200,80,','rgba(255,170,70,','rgba(255,110,160,','rgba(255,40,70,','rgba(74,222,128,'];
+function drawChar(g,id,t,arm,look,noGlow){
+ const sp=PIXEL_CHARS&&PIX_CHAR[id];
+ if(!sp||!sp.complete||!sp.naturalWidth)return drawCharClassic(g,id,t,arm,look);
+ g.save();
+ // aura lembut di belakang karakter (dilewati untuk siluet karakter terkunci)
+ const gl=!noGlow&&PIX_GLOW[id];
+ if(gl){const pulse=CALM?0:Math.sin(t/(id>=6&&id<=8?180:220));const a=(id>=6&&id<=8?.22+.1*pulse:.14+.07*pulse);
+  g.fillStyle=gl+a+')';g.beginPath();g.ellipse(0,0,id>=6&&id<=8?38:35,id>=6&&id<=8?38:35,0,0,7);g.fill()}
+ // gerak hidup ringan (napas, condong membidik, lonjak saat menembak/menang)
+ const act=arm<-5?1:0;
+ const tilt=CALM?0:(act?-.06:0)+(look?Math.max(-1,Math.min(1,look))*.06:0);
+ const lift=CALM?0:(act?-2.5:0)+(t>0?Math.sin(t/340+id)*.9:0);
+ const sc=CALM?1:(act?1.04:1);
+ g.translate(0,lift);
+ if(tilt)g.rotate(tilt);
+ if(sc!==1)g.scale(sc,sc);
+ g.imageSmoothingEnabled=false;
+ g.drawImage(sp,-41,-43,82,82);
+ g.restore();
+ // pertahankan kilau bintang & kristal es karakter spesial
+ if(t>0&&(id===5||id===8||id===11)){const n=CALM?4:7;for(let i=0;i<n;i++){const q=(CALM?0:t/800*(i%2?-1:1))+i*(6.283/n),rad=33+(i%3)*4,tw=CALM?.8:.5+.5*Math.sin(t/100+i*2.3);
+  g.fillStyle=i%3===0?'#fff':i%3===1?'#ffe277':'hsl('+((i*55+t/6)%360|0)+',100%,78%)';star4(g,Math.cos(q)*rad,Math.sin(q)*rad*.9,2.2+4.5*tw,q*2)}}
+ if(t>0&&(id===4||id===6||id===9||id===11)){const n=id===11?3:5;for(let i=0;i<n;i++){const q=(CALM?0:t/1400*(i%2?-1:1))+i*(6.283/n)+.5,rad=(id===11?38:35)+(i%2)*4,tw=CALM?.8:.6+.4*Math.sin(t/160+i*1.7);
+  g.globalAlpha=.55+.4*tw;flake(g,Math.cos(q)*rad,Math.sin(q)*rad*.92,3+2.2*tw,q+(CALM?0:t/900),i%2?'#dff4ff':'#ffffff',1.4)}g.globalAlpha=1}
+}
+function drawCharClassic(g,id,t,arm,look){
  if(id===12)return drawSimba(g,t,arm,look);
  if(id===14)return drawSirna(g,t,arm,look);
  if(id===15)return drawMedusa(g,t,arm,look);
