@@ -514,7 +514,16 @@ const infoLite=i=>`<b style="color:var(--lamp)">${CHARS[i].k}</b>`;
 const info=i=>`<b style="color:var(--lamp)">${CHARS[i].k} · ${CHARS[i].s}</b><br>${CHARS[i].d}`;
 const diffRow=()=>`<div class="row" id="df">${DIFF.map((d,i)=>`<button data-i="${i}" aria-pressed="${i===diff}">${d.n}${i===recDiff()?'<span class="tag">★ Disarankan</span>':''}</button>`).join('')}</div>`;
 const wireDiff=()=>{$('df').onclick=e=>{const b=e.target.closest('button');if(!b)return;diff=+b.dataset.i;[...$('df').children].forEach(x=>x.setAttribute('aria-pressed',x===b))}};
-function selectChar(){state='menu';tour=null;
+function leaveArena(keepNet,keepTour){
+ if(!keepNet&&NET)netLeave();
+ ai=null;run=null;if(!keepTour)tour=null;fin=null;cutin=null;
+ $('cpuBox').hidden=true;$('foes').hidden=true;
+ $('bSkill').classList.add('off');
+ const app=document.querySelector('.app');
+ if(app)app.classList.remove('duel','multi');
+ hud();resize();
+}
+function selectChar(){state='menu';leaveArena(false,false);
  showMenu(`<div class="cl"><h1>Pilih jagoan</h1><p id="ci" class="ci">${info(myChar)}</p>${cards(myChar)}</div><div class="cr">${detail()}
  ${diffRow()}
  <button class="main" id="mTour">Turnamen: 4 lawan + 1 bos<span class="tag">★ Rekomendasi</span></button><button id="mFree">Duel bebas</button><button id="mHome">Kembali</button>
@@ -525,7 +534,7 @@ function selectChar(){state='menu';tour=null;
  wireCards(i=>{myChar=i;$('ci').innerHTML=info(i)});
  wireDiff();
  $('mTour').onclick=startTour;$('mFree').onclick=selectFoe;$('mHome').onclick=home}
-function levelSelect(){state='menu';level=Math.min(level,store.unlocked-1);
+function levelSelect(){state='menu';leaveArena(false,false);level=Math.min(level,store.unlocked-1);
  showMenu(`<h1>Pilih level</h1><div class="row lvgrid" id="lv">${LEVELS.map((_,i)=>`<button data-i="${i}" class="${REWARD_AT.includes(i+1)?'rw':''}" aria-label="Level ${i+1}${REWARD_AT.includes(i+1)?', hadiah karakter baru':''}, ${(store.stars||{})[i]||0} dari 3 bintang" aria-pressed="${i===level}" ${i>=store.unlocked?'disabled':''}>${i+1}${REWARD_AT.includes(i+1)?'🎁':''}<small class="bt" aria-hidden="true" style="display:block;font-size:13px">${htmlBintang((store.stars||{})[i]||0)}</small></button>`).join('')}</div><p>Tamatkan level 🎁 (5, 10, 15, dan 20) untuk membuka karakter baru. Makin cepat tamat, makin banyak bintang.</p>
  <button class="main" id="mLevel">Lanjut: pilih karakter</button><button id="mBack">Kembali</button>`,'wide mid lvl');
  $('lv').onclick=e=>{const b=e.target.closest('button');if(!b)return;level=+b.dataset.i;[...$('lv').children].forEach(x=>x.setAttribute('aria-pressed',x===b))};
@@ -539,7 +548,7 @@ function selectFoe(){cpuChar=CHARS.findIndex((_,i)=>i!==myChar&&open_(i));
  wireCards(i=>{cpuChar=i;$('ci').innerHTML=info(i)});wireDiff();$('mGo').onclick=versus;$('mBack').onclick=selectChar}
 function startTour(){const foes=CHARS.map((_,i)=>i).filter(i=>i<BASE&&i!==myChar);
  for(let i=foes.length-1;i>0;i--){const j=rnd(i+1);[foes[i],foes[j]]=[foes[j],foes[i]]}foes.length=4;foes.push(BASE+diff);tour={i:0,foes};cpuChar=foes[0];versus()}
-function versus(){state='menu';
+function versus(){state='menu';leaveArena(false,true);
  showMenu(`<h1>${tour?(cpuChar>=BASE&&tour.i===4?'Babak 5: BOS!':'Babak '+(tour.i+1)):'Duel bebas'}</h1>${tour?'':`<p>Tingkat: <b style="color:var(--lamp)">${DIFF[diff].n}</b></p>`}<div class="vs"><div><canvas id="v1" width="200" height="200"></canvas>${CHARS[myChar].n}<br>${CHARS[myChar].s}</div>VS<div><canvas id="v2" width="200" height="200"></canvas>${CHARS[cpuChar].n}<br>${CHARS[cpuChar].s}</div></div>
  <button class="main" id="mGo">Mulai</button><button id="mBack">Ganti karakter</button>`);
  face($('v1'),myChar);face($('v2'),cpuChar);$('mGo').onclick=()=>start('duel');$('mBack').onclick=selectChar}
@@ -883,7 +892,7 @@ function lobbyOpp(){const o=$('op');if(!o||!NET)return;const ks=netOthers();
 function lobbyLock(){const b=$('nReady');if(!b||!NET)return;const none=NET.closed||!netOthers().length,r=NET.myReady&&!none;
  b.disabled=!!none;b.textContent=none?'Menunggu pemain lain…':r?(netSlots().every(k=>NET.pl[k]&&NET.pl[k].r)?'Memulai…':'Menunggu pemain lain… (ketuk untuk batal)'):'Siap bermain';
  const cs=$('cs');if(cs)[...cs.children].forEach(x=>x.disabled=r||!!x.dataset.lock)}
-function netLobby(){if(!NET)return;state='menu';NET.lobby=true;NET.playing=false;NET.myReady=false;
+function netLobby(){if(!NET)return;state='menu';leaveArena(true,false);NET.lobby=true;NET.playing=false;NET.myReady=false;
  showMenu(`<h1>Pilih karakter</h1>${NET.code?`<p>Ruangan <b style="color:var(--lamp)">${NET.code}</b></p>`:''}${netScoreHtml()}<div class="roster" id="op"></div><p id="ci" class="ci">${info(myChar)}</p>${cards(myChar)}
  <div class="stk"><button class="main" id="nReady">Siap bermain</button></div><button id="mHome">Keluar ruangan</button>`);
  wireCards(i=>{myChar=i;$('ci').innerHTML=info(i);netPick(i,false)});
