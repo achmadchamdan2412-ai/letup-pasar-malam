@@ -1889,14 +1889,15 @@ function drawSimba(g,t,arm,look){
  L(ink,1.4,()=>{g.moveTo(2,2.6);g.lineTo(2,4.5);g.moveTo(-3,5.5);g.quadraticCurveTo(-.5,8,2,4.5);g.quadraticCurveTo(4.5,8,7,5.5)});
  L('rgba(255,255,255,.85)',1.1,()=>{for(const[y,dy]of[[0,-2],[3,1],[6,4]]){g.moveTo(-12,y);g.lineTo(-27,y+dy);g.moveTo(16,y);g.lineTo(31,y+dy)}});
  P(or,-7,-27,-3,-36,1,-28,5,-37,9,-28,13,-34,13,-25)}
-/* ---------- sprite karakter pixelated anime bergaya Bust-A-Move '99 (Idle, Attack, Scared) ---------- */
+/* ---------- sprite karakter pixelated anime bergaya Bust-A-Move '99 (4-frame & 8-frame) ---------- */
 const PIXEL_CHARS=true;
-const PIX_CHAR=Array.from({length:16},(_,i)=>{const im=new Image();im.onload=()=>{if(typeof draw==='function'&&!document.hidden&&typeof me!=='undefined')draw(performance.now())};im.src='assets/chars/char-'+i+'.png?v=1.0.7';return im});
+const PIX_CHAR=Array.from({length:16},(_,i)=>{const im=new Image();im.onload=()=>{if(typeof draw==='function'&&!document.hidden&&typeof me!=='undefined')draw(performance.now())};im.src='assets/chars/char-'+i+'.png?v=1.0.9';return im});
 const PIX_GLOW=['rgba(79,214,138,','rgba(255,143,184,','rgba(217,160,102,','rgba(255,154,46,','rgba(160,140,255,','rgba(255,226,119,','rgba(150,225,255,','rgba(255,110,60,','rgba(190,90,255,','rgba(90,210,160,','rgba(255,110,150,','rgba(255,200,80,','rgba(255,170,70,','rgba(255,110,160,','rgba(255,40,70,','rgba(74,222,128,'];
+const IDLE8_SEQ=[0,1,2,1,0,1,2,1,0,3,3];
 function drawChar(g,id,t,arm,look,noGlow,pose){
  const sp=PIXEL_CHARS&&PIX_CHAR[id];
  if(!sp||!sp.complete||!sp.naturalWidth)return drawCharClassic(g,id,t,arm,look);
- const isStrip=sp.naturalWidth>=sp.naturalHeight*3;
+ const frames=Math.round(sp.naturalWidth/sp.naturalHeight);
  const md=pose||(arm<-5?'attack':'idle');
  // stepped low-fps timing seperti Bust-A-Move '99 (bukan 60fps mulus)
  const idleStep=(CALM||!t)?0:((t/340)|0)&1;
@@ -1911,7 +1912,17 @@ function drawChar(g,id,t,arm,look,noGlow,pose){
   g.fillStyle=gl+a+')';g.beginPath();g.ellipse(0,0,id>=6&&id<=8?38:35,id>=6&&id<=8?38:35,0,0,7);g.fill()}
 
  g.imageSmoothingEnabled=false;
- if(isStrip){
+ if(frames>=8){
+  // 8-frame Bust-A-Move '99 strip (1024x128): 0..3=Idle (bouncy ping-pong ~7.5fps + flourish), 4..5=Attack, 6..7=Scared
+  let fi=0,dx=0,dy=0;
+  if(md==='idle1'){fi=0}
+  else if(md==='idle2'){fi=2}
+  else if(md==='attack'){const s=(CALM||!t)?1:((t/125)|0)&1;fi=4+s;dx=s?2:0;dy=s?-1:0}
+  else if(md==='scared'){const s=(CALM||!t)?0:((t/110)|0)&1;fi=6+s;dx=s?1.5:-1.5}
+  else if(md==='win'){const s=(CALM||!t)?1:((t/200)|0)&1;fi=s?5:3;dy=s?-5:0}
+  else{fi=(CALM||!t)?0:IDLE8_SEQ[((t/135)|0)%IDLE8_SEQ.length]}
+  g.drawImage(sp,fi*128,0,128,128,-42+dx,-46+dy,84,84);
+ }else if(frames>=4){
   // 4-frame horizontal spritesheet (512x128): 0=Idle1, 1=Idle2, 2=Attack, 3=Scared
   let fi=0,dx=0,dy=0;
   if(md==='idle1'){fi=0}
