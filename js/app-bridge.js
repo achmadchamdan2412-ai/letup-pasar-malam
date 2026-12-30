@@ -36,6 +36,7 @@
   function applyPendingReload() {
     if (!pendingReload || reloading) return;
     const app = window.LPM_APP;
+    if (app && app.isBusy && app.isBusy()) return;
     if (app && app.getState && app.getState() === 'play') return;
     reloading = true;
     showToast('Memperbarui ke versi terbaru…', 1500);
@@ -134,7 +135,7 @@
       if (!hadController) return;
       pendingReload = true;
       const app = window.LPM_APP;
-      if (app && app.getState && app.getState() === 'play') {
+      if (app && ((app.isBusy && app.isBusy()) || (app.getState && app.getState() === 'play'))) {
         showToast('Versi baru siap — diterapkan otomatis saat kembali ke menu.', 3200);
       } else {
         applyPendingReload();

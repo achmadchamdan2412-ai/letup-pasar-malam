@@ -563,13 +563,8 @@ async function pack(o){const j=JSON.stringify(o);
 async function unpack(str){const[tag,body]=str.replace(/\s+/g,'').split('.'),u=unb64u(body||'');
  if(tag==='LPM1'){const z=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return JSON.parse(await new Response(z).text())}
  if(tag==='LPM0')return JSON.parse(new TextDecoder().decode(u));throw new Error('format')}
-/* STUN + TURN (relay) supaya teman beda jaringan/operator (NAT ketat) tetap bisa tersambung */
-const ICE=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:global.stun.twilio.com:3478','stun:stun.cloudflare.com:3478']},
- {urls:['turn:eu-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},
- {urls:['turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},
- {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
-/* jangan pakai iceCandidatePoolSize: kandidat yang dikumpulkan lebih dulu tidak ikut terkirim lewat PeerJS sehingga ~separuh sambungan macet (ICE tak pernah mulai) */
-const PEER_OPT={config:{iceServers:ICE},debug:0};
+/* STUN aktif untuk cara manual WebRTC (server TURN gratis lama PeerJS/OpenRelay sudah mati sehingga justru memperlambat ICE) */
+const ICE=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:global.stun.twilio.com:3478','stun:stun.cloudflare.com:3478']}];
 const mkPC=()=>new RTCPeerConnection({iceServers:ICE});
 const gathered=pc=>new Promise(res=>{if(pc.iceGatheringState==='complete')return res();
  const f=()=>{if(pc.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',f);res()}};pc.addEventListener('icegatheringstatechange',f);setTimeout(res,5000)});
@@ -599,7 +594,7 @@ function keepAlive(on){try{
 function netLeave(){const n=NET;NET=null;netTk++;keepAlive(false);if(n){clearTimeout(n.to);clearTimeout(n.rt);clearTimeout(n.rt2);clearTimeout(n.rw);clearInterval(n.dgi);clearInterval(n.iv);clearInterval(n.hbi);try{n.wl&&n.wl.release()}catch(e){}
   /* beri tahu lawan secara eksplisit bahwa kita keluar (jangan menunggu deteksi putus yang bisa lambat), baru tutup koneksi */
   try{if(n.host){for(const k in n.cn)rawSend(n.cn[k],{t:'bye',f:0})}else rawSend(n.dc,{t:'bye',f:n.me})}catch(e){}
-  setTimeout(()=>{try{n.dc&&n.dc.close()}catch(e){}for(const k in n.cn)try{n.cn[k].close()}catch(e){}try{n.pc&&n.pc.close()}catch(e){}try{n.peer&&n.peer.destroy()}catch(e){}},250)}}
+  setTimeout(()=>{try{n.dc&&n.dc.close()}catch(e){}for(const k in n.cn)try{n.cn[k].close()}catch(e){}try{n.pc&&n.pc.close()}catch(e){}try{n.hub&&n.hub.close()}catch(e){}},250)}}
 function watch(pc){pc.onconnectionstatechange=()=>{const st=pc.connectionState;
  if(st==='connected')setSt('Tersambung! Menyiapkan permainan…');
  else if(st==='failed'){setSt('Gagal tersambung. Jaringan (NAT) mungkin menghalangi; coba jaringan lain atau hotspot.');if(NET&&NET.pc===pc)netClosed()}}}
@@ -616,42 +611,63 @@ async function pasteTxt(ta,btn){try{ta.value=await navigator.clipboard.readText(
 const netOk=c=>Number.isInteger(c)&&c>=0&&c<CHARS.length;
 
 const ROOM_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const PEER_SRC=['vendor/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
-async function loadPeerJS(){if(window.Peer)return;
- for(const src of PEER_SRC){try{await new Promise((res,rej)=>{const sc=document.createElement('script');let t=0;
-   sc.onload=()=>{clearTimeout(t);window.Peer?res():rej(new Error('x'))};sc.onerror=()=>{clearTimeout(t);rej(new Error('x'))};
-   t=setTimeout(()=>rej(new Error('timeout')),12000);sc.src=src;document.head.appendChild(sc)});return}catch(e){}}
- throw new Error('x')}
-function peerWire(conn,fail){
- const lost=()=>{if(!NET)return;if(NET.dcConn&&NET.dcConn!==conn)return;
-  if(!NET.began&&fail){if(NET.dcConn===conn){NET.dc=null;NET.dcConn=null}fail('gagal');return}netClosed()};
- conn.on('open',()=>{if(!NET||NET.dc){try{conn.close()}catch(e){}return}clearTimeout(NET.to);clearTimeout(NET.rt);
-  NET.dcConn=conn;NET.dc={get readyState(){return conn.open?'open':'closed'},send:t=>conn.send(t),close:()=>conn.close()};setSt('Tersambung! Menyiapkan permainan…');
-  const n=NET;n.to=setTimeout(()=>{if(NET===n&&!n.began&&n.dcConn===conn){try{conn.close()}catch(e){}lost()}},12000)});
- conn.on('data',d=>{if(NET&&NET.dcConn&&NET.dcConn!==conn)return;try{inMsg(0,typeof d==='string'?JSON.parse(d):d)}catch(e){}});
- conn.on('close',lost);conn.on('error',lost)}
-/* host: slot yang tak kunjung tersambung (mis. teman gagal NAT lalu mencoba lagi) dibebaskan, dan event koneksi lama tidak boleh menendang koneksi baru */
-function hostWire(conn,slot){const stub={readyState:'connecting',t0:Date.now(),pid:conn.peer,send(){},close:()=>conn.close()};NET.cn[slot]=stub;let cur=stub;
- const drop=()=>{if(NET&&NET.cn[slot]===cur)hostLeft(slot)};
- const to=setTimeout(()=>{if(NET&&NET.cn[slot]===stub){try{conn.close()}catch(e){}drop()}},20000);
- conn.on('open',()=>{clearTimeout(to);if(!NET||NET.cn[slot]!==stub)return;cur=NET.cn[slot]={get readyState(){return conn.open?'open':'closed'},send:t=>conn.send(t),close:()=>conn.close()};hostAdd(slot)});
- conn.on('data',d=>{if(!NET||NET.cn[slot]!==cur)return;try{inMsg(slot,typeof d==='string'?JSON.parse(d):d)}catch(e){}});
- conn.on('close',drop);conn.on('error',drop)}
-/* ---------- jalur cadangan: bila sambungan langsung (WebRTC) macet karena NAT/firewall, data game dilewatkan lewat server perantara PeerJS yang sama ---------- */
-const BUILD='MP-3';
+const BUILD='MP-4';
 const setDg=t=>{const e=$('dg');if(e)e.textContent=t};
 const DG_CSS='font-size:11px;line-height:1.4;color:var(--muted);word-break:break-word';
-const relayOk=pr=>!!pr&&pr.open&&!pr.disconnected&&!pr.destroyed;
-const relaySend=(pr,dst,p)=>{try{if(relayOk(pr))pr.socket.send({type:'CANDIDATE',dst,payload:Object.assign({lpm:1},p)})}catch(e){}};
-function hostRelayIn(peer,m){const n=NET;if(!n||!n.host||n.peer!==peer||!m||m.type!=='CANDIDATE'||!m.payload||!m.payload.lpm||typeof m.src!=='string')return;
- const p=m.payload,src=m.src,find=()=>Object.keys(n.cn).find(k=>n.cn[k]&&n.cn[k].relay&&n.cn[k].pid===src);
- if(p.k==='hi'){n.inHi=(n.inHi||0)+1;if(n.playing)return;let slot=Object.keys(n.cn).find(k=>n.cn[k]&&n.cn[k].pid===src);
-  if(slot!=null){const o=n.cn[slot];if(o.relay){relaySend(peer,src,{k:'ok'});return}slot=+slot;delete n.cn[slot];try{o.close()}catch(e){}}else slot=[1,2,3].find(k=>!n.cn[k]);
-  if(!slot){relaySend(peer,src,{k:'full'});return}
-  n.cn[slot]={relay:true,pid:src,get readyState(){return relayOk(peer)?'open':'closed'},send:t=>relaySend(peer,src,{k:'d',d:t}),close:()=>relaySend(peer,src,{k:'bye'})};
-  relaySend(peer,src,{k:'ok'});hostAdd(slot)}
- else if(p.k==='d'){const k=find();if(k!=null)try{inMsg(+k,JSON.parse(p.d))}catch(e){}}
- else if(p.k==='bye'){const k=find();if(k!=null)hostLeft(+k)}}
+/* ---------- jalur WSS MQTT multi-broker (bebas NAT/CGNAT, bebas error 1008 PeerJS, dukung port 443 + 8884 + 8084) ---------- */
+const MP_BROKERS=[
+ {id:'shiftr',name:'Server 1 (443)',url:'wss://public.cloud.shiftr.io:443/',user:'public',pass:'public'},
+ {id:'hivemq',name:'Server 2',url:'wss://broker.hivemq.com:8884/mqtt'},
+ {id:'emqx',name:'Server 3',url:'wss://broker.emqx.io:8084/mqtt'}
+];
+const _te=new TextEncoder(),_td=new TextDecoder();
+const _mStr=s=>{const b=_te.encode(s),o=new Uint8Array(2+b.length);o[0]=b.length>>8;o[1]=b.length&255;o.set(b,2);return o};
+const _mCat=arr=>{let n=0;for(const a of arr)n+=a.length;const o=new Uint8Array(n);let i=0;for(const a of arr){o.set(a,i);i+=a.length}return o};
+const _mPkt=(ty,body)=>{const vl=[];let x=body.length;do{let d=x&127;x>>=7;if(x>0)d|=128;vl.push(d)}while(x>0);return _mCat([new Uint8Array([ty,...vl]),body])};
+const _mConn=(cid,u,p)=>{const fl=2|(u?0x80:0)|(p?0x40:0),parts=[_mStr('MQTT'),new Uint8Array([4,fl,0,25]),_mStr(cid)];if(u)parts.push(_mStr(u));if(p)parts.push(_mStr(p));return _mPkt(0x10,_mCat(parts))};
+const _mSub=(id,tp)=>_mPkt(0x82,_mCat([new Uint8Array([id>>8,id&255]),_mStr(tp),new Uint8Array([0])]));
+const _mPub=(tp,txt)=>_mPkt(0x30,_mCat([_mStr(tp),_te.encode(txt)]));
+const _rid=n=>Array.from({length:n},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[rnd(36)]).join('');
+
+function mkMqttBus(cfg,topic,onMsg,onReady,onState){
+ let ws=null,closed=false,ready=false,subOk=false,pid=1,pt=0,rt=0,ct=0,lastRx=0,backoff=1200,rx=new Uint8Array(0);
+ const sendRaw=u=>{try{if(ws&&ws.readyState===1)ws.send(u)}catch(e){}};
+ const cleanup=()=>{clearInterval(pt);clearTimeout(ct);pt=0;ct=0;rx=new Uint8Array(0);if(ws){const w=ws;ws=null;w.onopen=w.onmessage=w.onerror=w.onclose=null;try{if(w.readyState===1)w.send(new Uint8Array([0xe0,0]))}catch(e){}try{w.close()}catch(e){}}ready=false;subOk=false};
+ const sched=()=>{if(closed)return;clearTimeout(rt);rt=setTimeout(()=>{rt=0;if(!closed)connect()},backoff);backoff=Math.min(5000,Math.round(backoff*1.4))};
+ const connect=()=>{if(closed)return;cleanup();
+  try{ws=new WebSocket(cfg.url,'mqtt');ws.binaryType='arraybuffer'}catch(e){if(onState)onState();sched();return}
+  ct=setTimeout(()=>{if(!ready&&!closed){cleanup();if(onState)onState();sched()}},8000);
+  ws.onopen=()=>{if(closed||!ws)return;lastRx=Date.now();sendRaw(_mConn('lpm_'+_rid(10),cfg.user,cfg.pass))};
+  ws.onmessage=ev=>{if(closed)return;lastRx=Date.now();const chunk=new Uint8Array(ev.data);
+   const u=rx.length?_mCat([rx,chunk]):chunk;let off=0;
+   while(off<u.length){const start=off,hdr=u[off++],ty=hdr>>4;let mult=1,rem=0,b,okLen=false;
+    while(off<u.length){b=u[off++];rem+=(b&127)*mult;mult*=128;if(!(b&128)){okLen=true;break}}
+    if(!okLen||off+rem>u.length){rx=u.slice(start);return}
+    const end=off+rem;
+    if(ty===2){if(rem>=2&&u[off+1]===0){clearTimeout(ct);backoff=1200;ready=true;sendRaw(_mSub(pid=(pid%65000)+1,topic));
+      clearInterval(pt);pt=setInterval(()=>{if(!ws||ws.readyState!==1)return;if(Date.now()-lastRx>45000){cleanup();if(onState)onState();sched();return}sendRaw(new Uint8Array([0xc0,0]))},15000)}
+     else{cleanup();if(onState)onState();sched();return}}
+    else if(ty===9){subOk=true;if(onReady)onReady(bus);if(onState)onState()}
+    else if(ty===3&&rem>=2){const qos=(hdr>>1)&3,tl=(u[off]<<8)|u[off+1],ps=off+2+tl+(qos>0?2:0);
+     if(ps<=end){const txt=_td.decode(u.subarray(ps,end));if(onMsg)onMsg(bus,txt)}}
+    off=end}
+   rx=new Uint8Array(0)};
+  ws.onerror=()=>{};
+  ws.onclose=()=>{const was=ready;cleanup();if(onState)onState();if(!closed)sched();if(was&&onState)onState()}};
+ const bus={id:cfg.id,name:cfg.name,get ok(){return !closed&&ready&&subOk&&!!ws&&ws.readyState===1},
+  pub(tp,obj){if(!bus.ok)return false;try{sendRaw(_mPub(tp,typeof obj==='string'?obj:JSON.stringify(obj)));return true}catch(e){return false}},
+  poke(force){if(closed)return;if(force||!bus.ok||Date.now()-lastRx>12000){clearTimeout(rt);backoff=1200;connect()}else sendRaw(new Uint8Array([0xc0,0]))},
+  close(){closed=true;clearTimeout(rt);cleanup()}};
+ connect();return bus}
+
+function mkRoomHub(topic,onMsg,onReady,onState){
+ const buses=MP_BROKERS.map(cfg=>mkMqttBus(cfg,topic,onMsg,onReady,onState));
+ return{buses,
+  alive(){return buses.filter(b=>b.ok)},
+  keepOnly(winner){for(const b of buses)if(b!==winner)b.close()},
+  poke(force){for(const b of buses)b.poke(force)},
+  close(){for(const b of buses)b.close()}}}
+
 function netFail(msg){netLeave();state='menu';
  showMenu(`<h1>Belum bisa</h1><p>${msg}</p><button class="main" id="nBack">Coba lagi</button><button id="nMan">Pakai cara manual</button><button id="mHome">Menu utama</button>`);
  $('nBack').onclick=netMenu;$('nMan').onclick=netManual;$('mHome').onclick=home}
@@ -659,7 +675,7 @@ function netMenu(){state='menu';netLeave();
  showMenu(`<h1>Multiplayer</h1><p>Satu orang membuat ruangan, yang lain (maksimal 4 pemain) memasukkan kode 4 karakter. Setelah tersambung, semua memilih karakter di lobi.</p>
  <button class="main" id="nHost">Buat ruangan</button>
  <div class="row"><input class="rc" id="rc" maxlength="4" placeholder="KODE" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Kode ruangan"><button id="nJoin">Gabung</button></div>
- <p class="netst" id="st"></p><p id="dg" style="${DG_CSS}">Versi ${BUILD}. Kedua PC harus memakai versi yang sama.</p><button id="nMan">Cara manual (jika gagal)</button><button id="mHome">Kembali</button>`);
+ <p class="netst" id="st"></p><p id="dg" style="${DG_CSS}">Versi ${BUILD}. Semua pemain harus memakai versi terbaru.</p><button id="nMan">Cara manual (WebRTC langsung)</button><button id="mHome">Kembali</button>`);
  const rc=$('rc');rc.oninput=()=>{rc.value=rc.value.toUpperCase().replace(/[^A-Z0-9]/g,'')};
  const go=()=>netEasyJoin(rc.value);rc.onkeydown=e=>{if(e.key==='Enter')go()};
  $('nHost').onclick=netEasyHost;$('nJoin').onclick=go;$('nMan').onclick=netManual;$('mHome').onclick=home}
@@ -669,103 +685,96 @@ function netManual(){state='menu';netLeave();
  $('nHost').onclick=netHost;$('nJoin').onclick=netJoin;$('mHome').onclick=netMenu}
 function netWait(t){showMenu(`<h1>Multiplayer</h1><p class="netst" id="st">${t}</p><p id="dg" style="${DG_CSS}"></p><button id="mHome">Batal</button>`);$('mHome').onclick=netMenu}
 function roomScreen(code){
- showMenu(`<h1>Ruangan dibuat</h1><p>Beri tahu teman-temanmu kode ini (maks. 4 pemain):</p><div class="room" id="room">${code}</div><button class="main" id="nShare">Bagikan kode</button><p class="netst" id="st">Menunggu teman bergabung…</p><p id="dg" style="${DG_CSS}"></p><p class="netst">Setelah membagikan kode, kembali ke layar ini secepatnya. Ruangan dijaga tetap aktif di latar belakang (muncul notifikasi media) dan didaftarkan ulang otomatis saat kamu kembali. Jangan tutup halaman ini.</p><button id="mHome">Batal</button>`);
+ showMenu(`<h1>Ruangan dibuat</h1><p>Beri tahu teman-temanmu kode ini (maks. 4 pemain):</p><div class="room" id="room">${code}</div><button class="main" id="nShare">Bagikan kode</button><p class="netst" id="st">Menunggu teman bergabung…</p><p id="dg" style="${DG_CSS}"></p><p class="netst">Setelah membagikan kode, kembali ke layar ini. Ruangan otomatis tersambung ulang saat kamu kembali.</p><button id="mHome">Batal</button>`);
  $('mHome').onclick=netMenu;
  $('nShare').onclick=async e=>{const isPub=/^https?:/.test(location.protocol)&&!/^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/i.test(location.hostname);const url=isPub?location.href.split(/[?#]/)[0]+'?room='+code:'',text='Ayo main bareng di Letup Pasar Malam! Kode ruangan: '+code;
   try{if(navigator.share){await navigator.share(url?{title:'Letup Pasar Malam',text,url}:{title:'Letup Pasar Malam',text});return}}catch(err){if(err&&err.name==='AbortError')return}
   try{await navigator.clipboard.writeText(url?text+'\n'+url:text);e.target.textContent='Tersalin ✓'}catch(err){e.target.textContent='Kode: '+code}}}
-/* host: jaga koneksi ke server perantara. Saat aplikasi ditinggal (mis. berbagi kode ke WhatsApp) koneksi ke server bisa putus;
-   begitu kembali (atau tiap 2 dtk) sambungkan ulang dengan KODE YANG SAMA. Koneksi pemain yang sudah masuk tidak terputus. */
-/* daftarkan ulang ID ruangan ke server perantara (soket bisa "zombie" setelah halaman dibekukan di latar belakang) */
-function hostRefresh(){const n=NET;if(!n||!n.host||!n.peer||!n.opened||n.playing)return;const p=n.peer;
- if(p.destroyed)return hostTick();
- const now=Date.now();
- if(Object.values(n.cn).some(c=>c&&c.readyState==='connecting'&&now-(c.t0||0)<6000))return; // jabat tangan baru jangan diputus; yang sudah >6 dtk dianggap basi
- n.reg=now;
- try{if(!p.disconnected)p.disconnect()}catch(e){}
- setTimeout(()=>{if(NET===n&&n.peer===p&&!p.destroyed&&p.disconnected){setSt('Mendaftarkan ulang ruangan…');try{p.reconnect()}catch(e){}}},250)}
-function hostTick(){const n=NET;if(!n||!n.host||!n.peer||!n.code)return;const p=n.peer,now=Date.now(),gap=now-(n.lt||now);n.lt=now;
- setDg('Versi '+BUILD+' · server: '+(relayOk(p)?'tersambung':'terputus')+' · permintaan masuk: langsung '+(n.inReq||0)+', cadangan '+(n.inHi||0)+(Object.keys(n.cn).length?' · pemain: '+Object.keys(n.cn).length:''));
+
+function hostTick(){const n=NET;if(!n||!n.host||!n.hub||!n.code)return;
+ const al=n.hub.alive();
+ setDg('Versi '+BUILD+' · server aktif: '+al.length+'/'+n.hub.buses.length+(al.length?' ('+al.map(b=>b.name).join(', ')+')':' (menyambung ulang…)')+(Object.keys(n.cn).length?' · pemain: '+(Object.keys(n.cn).length+1):''));
  if(document.visibilityState==='visible'&&navigator.wakeLock&&(!n.wl||n.wl.released))navigator.wakeLock.request('screen').then(l=>{if(NET===n)n.wl=l;else try{l.release()}catch(e){}}).catch(()=>{});
- if(!n.opened)return;
- if(gap>8000&&document.visibilityState==='visible'&&!p.destroyed&&!p.disconnected)return hostRefresh();
- // sendirian di ruangan: daftarkan ulang ID berkala supaya soket "zombie" tak pernah bertahan lama
- if(!n.playing&&document.visibilityState==='visible'&&!p.destroyed&&!p.disconnected&&now-(n.reg||0)>25000&&!Object.values(n.cn).some(c=>c&&c.readyState==='open'))return hostRefresh();
- if(p.destroyed){if(!n.rev){n.rev=1;setTimeout(()=>{n.rev=0;if(NET===n&&n.peer.destroyed){setSt('Menyambung ulang ruangan…');hostPeer(n.code,false)}},400)}}
- else if(p.disconnected){setSt('Menyambung ulang ke server…');try{p.reconnect()}catch(e){}}}
+ if(n.shown&&!n.began)setSt(al.length?'Menunggu teman bergabung…':'Menyambung ulang ke server…')}
+
 const newCode=()=>Array.from({length:4},()=>ROOM_CH[rnd(ROOM_CH.length)]).join('');
-function hostPeer(code,isNew){
- /* token tetap per ruangan: server perantara mengizinkan ID yang sama didaftarkan ulang bila token sama,
-    jadi soket "zombie" lama langsung digantikan (token acak baru membuat ID "dipakai" sampai ~60 dtk) */
- const tok=isNew?Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2):NET.token;
- const peer=new Peer('lpm-'+code,{...PEER_OPT,token:tok});peer.socket.on('message',m=>hostRelayIn(peer,m));
- if(isNew)NET=mkNet({host:true,peer,code,token:tok,pl:{0:{ch:myChar,r:false}}});else{NET.peer=peer;NET.code=code}
- peer.on('open',()=>{if(!NET||NET.peer!==peer)return;NET.opened=true;NET.reg=Date.now();
-  if(!NET.shown){NET.shown=true;roomScreen(code);NET.iv=setInterval(hostTick,2000)}
-  else setSt('Menunggu teman bergabung…');hostTick()});
- peer.on('disconnected',()=>{if(NET&&NET.peer===peer)setTimeout(hostTick,600)});
- peer.on('connection',conn=>{if(!NET||NET.peer!==peer)return;NET.inReq=(NET.inReq||0)+1;if(NET.playing){try{conn.close()}catch(e){}return}
-  /* percobaan ulang dari pemain yang sama menggantikan percobaan lamanya yang macet */
-  const old=Object.keys(NET.cn).find(k=>NET.cn[k]&&NET.cn[k].pid===conn.peer&&NET.cn[k].readyState==='connecting');
-  let slot;if(old!=null){slot=+old;const o=NET.cn[slot];delete NET.cn[slot];try{o.close()}catch(e){}}else slot=[1,2,3].find(k=>!NET.cn[k]);
-  if(!slot){try{conn.close()}catch(e){}return}hostWire(conn,slot)});
- peer.on('error',e=>{if(!NET||NET.peer!==peer)return;
-  if(NET.opened)return; // sudah pernah aktif: pemulihan ditangani hostTick, jangan batalkan ruangan
-  if(e.type==='unavailable-id'&&++NET.tries<6){try{peer.destroy()}catch(x){}return hostPeer(newCode(),false)}
-  if(['network','server-error','socket-error','socket-closed'].includes(e.type)&&(NET.nt=(NET.nt||0)+1)<=8){try{peer.destroy()}catch(x){}
-   setSt('Server perantara sibuk, mencoba lagi…');setTimeout(()=>{if(NET&&NET.peer===peer&&!NET.opened)hostPeer(NET.code,false)},1500);return}
-  netFail('Layanan perantara bermasalah ('+(e.type||'error')+'). Coba lagi sebentar atau pakai cara manual.')})}
-async function netEasyHost(){initAudio();netLeave();const tk=netTk;keepAlive(true);netWait('Membuat ruangan…');
- try{await loadPeerJS()}catch(e){if(tk===netTk)netFail('Tidak bisa menghubungi layanan perantara. Cek internet, atau pakai cara manual.');return}
+
+function hostMakeConn(bus,code,gid,sid){
+ const tp='lpm4/'+code+'/g/'+gid;
+ return{relay:true,pid:gid,bus,
+  get readyState(){return bus.ok?'open':'closed'},
+  send:t=>bus.pub(tp,{lpm:4,k:'d',sid,d:t}),
+  close:()=>bus.pub(tp,{lpm:4,k:'bye',sid})}}
+
+function hostMqttIn(n,bus,txt){if(NET!==n||!n.host)return;let m;try{m=JSON.parse(txt)}catch(e){return}
+ if(!m||m.lpm!==4||typeof m.gid!=='string')return;
+ const gid=m.gid,tp='lpm4/'+n.code+'/g/'+gid;
+ if(m.k==='hi'){n.inHi=(n.inHi||0)+1;
+  if(n.playing){bus.pub(tp,{lpm:4,k:'busy',sid:n.sid});return}
+  const ex=Object.keys(n.cn).find(k=>n.cn[k]&&n.cn[k].pid===gid);
+  if(ex==null&&![1,2,3].find(k=>!n.cn[k])){bus.pub(tp,{lpm:4,k:'full',sid:n.sid});return}
+  bus.pub(tp,{lpm:4,k:'ok',sid:n.sid,bid:bus.id});return}
+ if(m.sid&&m.sid!==n.sid)return;
+ if(m.k==='join'){if(n.playing){bus.pub(tp,{lpm:4,k:'busy',sid:n.sid});return}
+  let slot=Object.keys(n.cn).find(k=>n.cn[k]&&n.cn[k].pid===gid);
+  if(slot!=null){slot=+slot;n.cn[slot]=hostMakeConn(bus,n.code,gid,n.sid);(n.seen=n.seen||{})[slot]=Date.now();rawSend(n.cn[slot],{t:'wl',you:slot,f:0,to:slot});sendRoster();return}
+  slot=[1,2,3].find(k=>!n.cn[k]);if(!slot){bus.pub(tp,{lpm:4,k:'full',sid:n.sid});return}
+  n.cn[slot]=hostMakeConn(bus,n.code,gid,n.sid);hostAdd(slot);return}
+ const k=Object.keys(n.cn).find(s=>n.cn[s]&&n.cn[s].pid===gid);if(k==null)return;
+ if(n.cn[k].bus!==bus)n.cn[k]=hostMakeConn(bus,n.code,gid,n.sid);
+ if(m.k==='d'){try{inMsg(+k,JSON.parse(m.d))}catch(e){}}
+ else if(m.k==='bye')hostLeft(+k)}
+
+async function netEasyHost(){initAudio();netLeave();const tk=netTk;keepAlive(true);netWait('Menghubungi server ruangan…');
+ if(typeof WebSocket==='undefined'){netFail('Peramban tidak mendukung WebSocket. Pakai cara manual.');return}
  if(tk!==netTk)return;
- hostPeer(newCode(),true);NET.tries=0}
-/* gabung: satu koneksi ke server perantara dipakai terus; bila ruangan belum ada (host sedang di aplikasi lain / mendaftar ulang)
-   atau jaringan sulit, coba lagi tanpa batas sampai dibatalkan. Saat halaman kembali dari latar belakang, langsung sambung ulang. */
+ const code=newCode(),sid='h_'+_rid(8);
+ const n=NET=mkNet({host:true,code,sid,pl:{0:{ch:myChar,r:false}}});
+ const topic='lpm4/'+code+'/h';
+ const onReady=()=>{if(NET!==n)return;n.opened=true;
+  if(!n.shown){n.shown=true;clearTimeout(n.to);roomScreen(code);n.iv=setInterval(hostTick,2000)}
+  hostTick()};
+ n.hub=mkRoomHub(topic,(bus,txt)=>hostMqttIn(n,bus,txt),onReady,()=>hostTick());
+ n.to=setTimeout(()=>{if(NET===n&&!n.shown)netFail('Tidak bisa menghubungi server ruangan. Periksa koneksi internetmu, lalu coba lagi atau pakai cara manual.')},14000);
+ hostTick()}
+
 async function netEasyJoin(raw){const code=(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  if(code.length!==4){setSt('Masukkan kode 4 karakter.');return}
+ if(typeof WebSocket==='undefined'){netFail('Peramban tidak mendukung WebSocket. Pakai cara manual.');return}
  initAudio();netLeave();const tk=netTk;keepAlive(true);netWait('Menyambung ke ruangan '+code+'…');
- try{await loadPeerJS()}catch(e){if(tk===netTk)netFail('Tidak bisa menghubungi layanan perantara. Cek internet, atau pakai cara manual.');return}
  if(tk!==netTk)return;
- NET=mkNet({host:false,peer:null,code,me:-1});const n=NET;let tryN=0;
- const later=why=>{if(NET!==n||n.dc)return;clearTimeout(n.to);clearTimeout(n.rt);
-  const old=n.conn;n.conn=null;try{old&&old.close()}catch(e){}
-  if(why!=='peer-unavailable'&&!n.rlyOn){n.rlyOn=true;relayDial()}
-  setSt(why==='peer-unavailable'?'Menunggu host '+code+' online… Pastikan temanmu membuka layar ruangan. (percobaan '+tryN+')':'Menyambung ulang lewat jalur cadangan… (percobaan '+tryN+')'+(tryN>4?' Minta host kembali ke layar ruangan. Jika terus gagal, coba ganti jaringan (Wi-Fi atau hotspot).':''));
-  if(why==='timeout'&&tryN%3===0){rebuild();return} // sambungan ke server perantara kita sendiri mungkin basi: mulai dari awal
-  n.rt=setTimeout(dial,2500)};
- const dial=()=>{if(NET!==n||n.dc)return;const peer=n.peer;if(!peer||!n.ready)return;
-  if(peer.destroyed||peer.disconnected||!peer.open){rebuild();return}
-  clearTimeout(n.rt);tryN++;const old=n.conn;n.conn=null;try{old&&old.close()}catch(e){}
-  const conn=peer.connect('lpm-'+code,{serialization:'json',reliable:true});n.conn=conn;
-  peerWire(conn,why=>{if(n.conn===conn)later(why)});
-  setSt('Menghubungi ruangan '+code+'… (percobaan '+tryN+')');
-  setTimeout(()=>{if(NET===n&&!n.dc&&!n.rlyOn&&n.conn===conn){n.rlyOn=true;relayDial()}},6000); // sambungan langsung belum terbuka dalam 6 dtk: coba jalur cadangan sambil menunggu
-  clearTimeout(n.to);n.to=setTimeout(()=>{if(NET===n&&!n.dc&&n.conn===conn)later('timeout')},10000)};
- const rebuild=()=>{if(NET!==n||n.dc)return;clearTimeout(n.to);clearTimeout(n.rt);
-  const old=n.conn,op=n.peer;n.conn=null;n.peer=null;n.ready=false;try{old&&old.close()}catch(e){}try{op&&op.destroy()}catch(e){}
-  n.rt=setTimeout(mkPeer,1200)};
- const hid='lpm-'+code;
- const relayDial=()=>{if(NET!==n||n.dc)return;n.hiN=(n.hiN||0)+1;relaySend(n.peer,hid,{k:'hi'});clearTimeout(n.rt2);n.rt2=setTimeout(relayDial,3000)};
- const relayIn=(peer,m)=>{if(NET!==n||n.peer!==peer||!m||m.type!=='CANDIDATE'||!m.payload||!m.payload.lpm||m.src!==hid)return;const p=m.payload;
-  if(p.k==='ok'){if(n.dc)return;clearTimeout(n.to);clearTimeout(n.rt);clearTimeout(n.rt2);const old=n.conn;n.conn=null;try{old&&old.close()}catch(e){}
-   n.relayT=Date.now();n.dc={relay:true,get readyState(){return relayOk(peer)?'open':'closed'},send:t=>relaySend(peer,hid,{k:'d',d:t}),close:()=>relaySend(peer,hid,{k:'bye'})};
-   setSt('Tersambung lewat server! Menyiapkan permainan…');clearInterval(n.iv);
-   n.iv=setInterval(()=>{if(NET===n&&n.dc&&n.dc.relay&&Date.now()-n.relayT>25000)netClosed()},5000);
-   clearTimeout(n.rw);n.rw=setTimeout(()=>{if(NET===n&&!n.began&&n.dc&&n.dc.relay){clearInterval(n.iv);n.dc=null;relayDial()}},10000)}
-  else if(p.k==='d'&&n.dc&&n.dc.relay){n.relayT=Date.now();try{inMsg(0,JSON.parse(p.d))}catch(e){}}
-  else if(p.k==='bye'&&n.dc&&n.dc.relay)netClosed();
-  else if(p.k==='full')setSt('Ruangan penuh (maksimal 4 pemain).')};
- const mkPeer=()=>{if(NET!==n||n.dc)return;const peer=new Peer(undefined,PEER_OPT);n.peer=peer;n.ready=false;peer.socket.on('message',m=>relayIn(peer,m));
-  peer.on('open',()=>{if(NET!==n||n.peer!==peer)return;n.ready=true;dial()});
-  peer.on('error',e=>{if(NET!==n||n.peer!==peer||n.dc)return;
-   if(e.type==='peer-unavailable')later(e.type);
-   else if(['invalid-id','invalid-key','ssl-unavailable','browser-incompatible'].includes(e.type))netFail('Layanan perantara bermasalah ('+e.type+').');
-   else{setSt('Menyambung ulang ke server…');rebuild()}});
-  peer.on('disconnected',()=>{if(NET!==n||n.peer!==peer)return;if(n.dc&&!n.dc.relay)return;try{peer.reconnect()}catch(err){if(!n.dc)rebuild()}})};
- n.poke=away=>{if(NET!==n||n.dc)return;if(away)rebuild();else dial()};
- n.dgi=setInterval(()=>{if(NET!==n)return;const pc=n.conn&&n.conn.peerConnection;
-  setDg('Versi '+BUILD+' · server: '+(relayOk(n.peer)?'tersambung':'terputus')+' · sambungan langsung: '+(n.dc&&n.dc.relay?'tidak dipakai':pc?pc.iceConnectionState:'-')+' · jalur cadangan: '+(n.dc&&n.dc.relay?'aktif':(n.hiN?'meminta '+n.hiN+'x, host belum membalas':'belum dicoba'))+((n.hiN||0)>=4&&!(n.dc&&n.dc.relay)?' — Pastikan PC host JUGA memakai file versi '+BUILD+' dan layarnya masih di ruangan.':''))},1000);
- mkPeer()}
+ const gid='g_'+_rid(10),hTopic='lpm4/'+code+'/h',gTopic='lpm4/'+code+'/g/'+gid;
+ const n=NET=mkNet({host:false,code,gid,me:-1});
+ let tryN=0,chosen=null;
+ const sendHi=()=>{if(NET!==n||chosen)return;const al=n.hub.alive();
+  if(al.length){tryN++;al.forEach(b=>b.pub(hTopic,{lpm:4,k:'hi',gid}));
+   setSt(tryN<=2?'Mencari ruangan '+code+'…':'Menunggu host ruangan '+code+'… (percobaan '+tryN+')'+(tryN>5?' Pastikan temanmu masih di layar ruangan dan memakai versi '+BUILD+'.':''))}
+  else setSt('Menghubungi server…');
+  clearTimeout(n.rt);n.rt=setTimeout(sendHi,2200)};
+ const sendJoin=()=>{if(NET!==n||n.began||!chosen)return;
+  chosen.pub(hTopic,{lpm:4,k:'join',gid,sid:n.sid});
+  clearTimeout(n.rt2);n.rt2=setTimeout(sendJoin,2000)};
+ const onMsg=(bus,txt)=>{if(NET!==n)return;let m;try{m=JSON.parse(txt)}catch(e){return}
+  if(!m||m.lpm!==4)return;
+  if(m.k==='full'){clearTimeout(n.rt);clearTimeout(n.rt2);setSt('Ruangan penuh (maksimal 4 pemain).');return}
+  if(m.k==='busy'){clearTimeout(n.rt);clearTimeout(n.rt2);setSt('Permainan di ruangan ini sedang berlangsung. Tunggu selesai lalu coba lagi.');return}
+  if(m.k==='ok'&&!chosen&&typeof m.sid==='string'){
+   chosen=bus;n.sid=m.sid;n.relayT=Date.now();clearTimeout(n.rt);
+   n.hub.keepOnly(bus);
+   n.dc={relay:true,bus,get readyState(){return bus.ok?'open':'closed'},send:t=>bus.pub(hTopic,{lpm:4,k:'d',gid,sid:n.sid,d:t}),close:()=>bus.pub(hTopic,{lpm:4,k:'bye',gid,sid:n.sid})};
+   setSt('Ruangan ditemukan! Masuk lobi…');
+   clearInterval(n.iv);n.iv=setInterval(()=>{if(NET===n&&n.dc&&Date.now()-n.relayT>35000)netClosed()},5000);
+   sendJoin();return}
+  if(bus!==chosen||(n.sid&&m.sid&&m.sid!==n.sid))return;
+  if(m.k==='d'){n.relayT=Date.now();try{inMsg(0,JSON.parse(m.d))}catch(e){}}
+  else if(m.k==='bye')netClosed()};
+ const onReady=bus=>{if(NET!==n)return;if(!chosen){bus.pub(hTopic,{lpm:4,k:'hi',gid});if(!n.rt)n.rt=setTimeout(sendHi,2200)}else if(bus===chosen&&!n.began)sendJoin()};
+ const updDg=()=>{if(NET!==n)return;const al=n.hub.alive();
+  setDg('Versi '+BUILD+' · server: '+(chosen?chosen.name+(chosen.ok?' (tersambung)':' (menyambung ulang…)'):al.length+'/'+n.hub.buses.length+' aktif')+(tryN?' · mencari '+tryN+'x':''))};
+ n.hub=mkRoomHub(gTopic,onMsg,onReady,updDg);
+ n.poke=away=>{if(NET!==n)return;n.hub.poke(!!away);if(!chosen)setTimeout(sendHi,350);else if(!n.began)setTimeout(sendJoin,350)};
+ n.dgi=setInterval(updDg,1000);
+ n.rt=setTimeout(sendHi,1800);updDg()}
 function netNoRtc(){showMenu('<h1>Tidak didukung</h1><p>Peramban ini tidak mendukung koneksi langsung (WebRTC). Coba Chrome, Safari, atau Firefox terbaru.</p><button class="main" id="mHome">Kembali</button>');$('mHome').onclick=home}
 async function netHost(){if(!window.RTCPeerConnection)return netNoRtc();initAudio();netLeave();
  showMenu(`<h1>Buat ruangan</h1><p><b style="color:var(--lamp)">1.</b> Kirim kode ini ke temanmu.</p><textarea id="c1" readonly>Menyiapkan kode…</textarea><button id="nCopy">Salin kode</button>
@@ -795,7 +804,7 @@ function netWinsText(){return netSlots().map(k=>NET.wins[k]||0).join(' – ')}
 function netScoreHtml(){return `<div class="sc">${netSlots().map(k=>`<div>${k===NET.me?'Kamu':'P'+(k+1)}<b>${NET.wins[k]||0}</b></div>`).join('<span>–</span>')}</div>`}
 function sendRoster(){if(!NET||!NET.host)return;netSend({t:'ro',pl:netSlots().map(k=>[k,NET.pl[k].ch,NET.pl[k].r?1:0])});if(NET.lobby&&state==='menu'){lobbyOpp();lobbyLock()}}
 function netPick(ch,r){if(!NET)return;NET.myReady=r;if(NET.host){NET.pl[0]={ch,r};sendRoster();netTryStart()}else{NET.pl[NET.me]={ch,r};netSend({t:'pk',ch,r,to:0})}}
-function hostWatch(){if(!NET||!NET.host)return;const now=Date.now();for(const k in NET.cn){const c=NET.cn[k];if(c&&c.relay&&c.readyState==='open')rawSend(c,{t:'hb',f:0});if(c&&c.readyState==='open'&&now-((NET.seen||{})[k]||now)>25000)hostLeft(+k)}}
+function hostWatch(){if(!NET||!NET.host)return;const now=Date.now();for(const k in NET.cn){const c=NET.cn[k];if(c&&c.relay&&c.readyState==='open')rawSend(c,{t:'hb',f:0});if(c&&c.readyState==='open'&&now-((NET.seen||{})[k]||now)>35000)hostLeft(+k)}}
 function hostAdd(slot,c){if(!NET)return;(NET.seen=NET.seen||{})[slot]=Date.now();if(!NET.hbi)NET.hbi=setInterval(hostWatch,4000);if(c)NET.cn[slot]=c;NET.pl[slot]={ch:0,r:false};delete NET.wins[slot];
  rawSend(NET.cn[slot],{t:'wl',you:slot,f:0,to:slot});
  if(!NET.began){NET.began=true;if(state!=='play')netLobby()}sendRoster()}
@@ -925,7 +934,7 @@ function recvSkill(id,cols,A){if(!netOk(id)||!ai||me.dead)return;
  netSnap();me.chkT=Math.max(me.chkT||0,720);hud()}
 function netRecv(m){if(!NET||!m)return;const f=m.f,B=NET.bd&&NET.bd[f];
  switch(m.t){
-  case'wl':NET.me=m.you|0;if(!NET.hbi)NET.hbi=setInterval(()=>netSend({t:'hb',to:0}),3000);if(!NET.began){NET.began=true;if(state!=='play')netLobby()}break;
+  case'wl':NET.me=m.you|0;clearTimeout(NET.rt2);clearInterval(NET.dgi);if(!NET.hbi)NET.hbi=setInterval(()=>netSend({t:'hb',to:0}),3000);if(!NET.began){NET.began=true;if(state!=='play')netLobby()}break;
   case'ro':if(!NET.host&&Array.isArray(m.pl)){NET.pl={};for(const[k,c,r]of m.pl.slice(0,4))if(netOk(c))NET.pl[k|0]={ch:c,r:!!r};const p=NET.pl[NET.me];NET.myReady=!!(p&&p.r);
    if(NET.bd)for(const k in NET.bd){const b=NET.bd[k];if(!NET.pl[k]&&!b.dead){b.dead=true;if(NET.alive)NET.alive.delete(+k);if(NET.tgt==k)netRefocus();netChips()}}
    if(NET.lobby&&state==='menu'){lobbyOpp();lobbyLock()}}break;
@@ -2190,10 +2199,10 @@ addEventListener('keydown',e=>{if(e.key==='p'||e.key==='Escape')return pause();i
  if(/^[1-6]$/.test(e.key)&&run)useSk(Object.keys(SKILLS)[e.key-1]);if(e.key===' '&&!e.repeat)shoot();if(e.key==='ArrowUp'&&!e.repeat)swap()});
 addEventListener('keyup',e=>keys[e.key]=false);
 addEventListener('blur',()=>keys={});
-/* saat kembali ke halaman (mis. dari WhatsApp), host langsung sambungkan ulang ruangannya */
+/* saat kembali ke halaman (mis. dari WhatsApp), segarkan koneksi server ruangan otomatis */
 let hidAt=0;
 const netResume=()=>{const n=NET;if(!n)return;const away=hidAt&&Date.now()-hidAt>2500;hidAt=0;
- if(n.host)setTimeout(()=>away?hostRefresh():hostTick(),150);else if(n.poke)n.poke(!!away)};
+ if(n.host)setTimeout(()=>{if(NET===n&&n.hub)n.hub.poke(!!away);hostTick()},150);else if(n.poke)n.poke(!!away)};
 for(const ev of['pageshow','focus','online'])addEventListener(ev,e=>{if(!document.hidden){resetBolaCache();if(NET){if(e&&e.persisted&&!hidAt)hidAt=1;netResume()}}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(NET&&!hidAt)hidAt=Date.now()}else{resetBolaCache();netResume()}});
 cv.addEventListener('contextrestored',resetBolaCache);
@@ -2202,12 +2211,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='p
 addEventListener('pagehide',e=>{if(NET&&!e.persisted)netLeave()});
 $('bSkill').onclick=e=>{showRun();e.target.blur()};$('bPause').onclick=e=>{pause();e.target.blur()};
 home();randomRows(me,4);me.cur=rnd(4);me.next=rnd(4);resize();
-{const rm=(new URLSearchParams(location.search).get('room')||'').toUpperCase();if(/^[A-Z0-9]{4}$/.test(rm)){netMenu();const i=$('rc');if(i)i.value=rm}}
+{const rm=(new URLSearchParams(location.search).get('room')||'').toUpperCase();if(/^[A-Z0-9]{4}$/.test(rm)){netMenu();const i=$('rc');if(i)i.value=rm;setSt('Kode ruangan '+rm+' sudah terisi — ketuk Gabung!')}}
 requestAnimationFrame(t=>{prev=t;frame(t)});
 
 /* ---------- App & Capacitor Bridge Hook ---------- */
 window.LPM_APP = {
   getState: () => state,
+  isBusy: () => state === 'play' || Boolean(NET),
   isHome: () => state === 'menu' && $('menu') && $('menu').classList.contains('home') && !$('menu').hidden,
   showMenu: (html, cls) => showMenu(html, cls),
   home: () => home(),
