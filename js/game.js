@@ -815,8 +815,8 @@ function netRefocus(){const b=Object.values(NET.bd).find(x=>!x.dead);if(b)netFoc
 /* ---------- stack kiriman (gaya Bust-a-Move 99) ---------- */
 const STACK_MAX=9999,STACK_DROP=8,STACK_SHOW=10,STPOP=480,PAL=['#ff5a5f','#ffc53d','#35c28f','#4a9dff'];
 const lanternX=i=>16+i*23;
-function stackFx(b,n,mine){b.stPop=STPOP;b.hurtT=Math.max(b.hurtT||0,1400);if(mine){say('Kiriman +'+n+' masuk stack');tone(150,.14,'square',.06);tone(210,.12,'triangle',.05,.09)}}
-function deliverStack(b){const n=Math.min(STACK_DROP,b.stack|0);if(n<=0)return;b.stack-=n;b.hurtT=Math.max(b.hurtT||0,1400);
+function stackFx(b,n,mine){b.stPop=STPOP;b.hurtT=Math.max(b.hurtT||0,1600);if(mine){say('Kiriman +'+n+' masuk stack');tone(150,.14,'square',.06);tone(210,.12,'triangle',.05,.09)}}
+function deliverStack(b){const n=Math.min(STACK_DROP,b.stack|0);if(n<=0)return;b.stack-=n;b.hurtT=Math.max(b.hurtT||0,1600);
  if(!CALM){b.stGone=420;b.stGoneN=n;b.stGoneAt=b.stack;for(let j=0;j<n&&b.stack+j<STACK_SHOW;j++){const x=lanternX(b.stack+j);for(let i=0;i<5;i++)b.fx.push({k:'spark',x,y:28,vx:(Math.random()-.5)*3,vy:Math.random()*2.5,t:0,life:300+Math.random()*200,c:i%2?'#ff9a2e':'#fff4dc'})}}
  addGarbage(b,n);
  if(b===me){say('Kiriman '+n+' bola mendarat!'+bonusMsg(b));tone(120,.32,'sawtooth',.06,0,55);tone(90,.2,'square',.05,.12)}}
@@ -1891,7 +1891,7 @@ function drawSimba(g,t,arm,look){
  P(or,-7,-27,-3,-36,1,-28,5,-37,9,-28,13,-34,13,-25)}
 /* ---------- sprite karakter pixelated anime bergaya Bust-A-Move '99 (4-frame & 8-frame) ---------- */
 const PIXEL_CHARS=true;
-const PIX_CHAR=Array.from({length:16},(_,i)=>{const im=new Image();im.onload=()=>{if(typeof draw==='function'&&!document.hidden&&typeof me!=='undefined')draw(performance.now())};im.src='assets/chars/char-'+i+'.png?v=1.0.9';return im});
+const PIX_CHAR=Array.from({length:16},(_,i)=>{const im=new Image();im.onload=()=>{if(typeof draw==='function'&&!document.hidden&&typeof me!=='undefined')draw(performance.now())};im.src='assets/chars/char-'+i+'.png?v=1.1.0';return im});
 const PIX_GLOW=['rgba(79,214,138,','rgba(255,143,184,','rgba(217,160,102,','rgba(255,154,46,','rgba(160,140,255,','rgba(255,226,119,','rgba(150,225,255,','rgba(255,110,60,','rgba(190,90,255,','rgba(90,210,160,','rgba(255,110,150,','rgba(255,200,80,','rgba(255,170,70,','rgba(255,110,160,','rgba(255,40,70,','rgba(74,222,128,'];
 const IDLE8_SEQ=[0,1,2,1,0,1,2,1,0,3,3];
 function drawChar(g,id,t,arm,look,noGlow,pose){
@@ -2035,7 +2035,7 @@ function mascot(g,b,t,look){g.save();g.translate(SX-108,DEK_Y+4);
   if(!CALM){g.strokeStyle='rgba(255,244,168,'+a+')';g.lineWidth=2.5;const st=((t/120)|0)*120;for(let i=0;i<8;i++){const x=-34+i*10,y=30-(st/5+i*29)%72;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-12);g.stroke()}}}
  const o=outcome(b);
  const attacking=(b.atkT>0||b.aura>0);
- const scared=(o<0||b.hurtT>0||b.flash>0||b.frozen>0||b.wobble>0||b.dark>0||b.love>0||b.terror>0||(b.stack|0)>0||overflowSoon(b));
+ const scared=(o<0||b.hurtT>0||b.flash>0||b.frozen>0||b.wobble>0||b.dark>0||b.love>0||b.terror>0||overflowSoon(b));
  const pose=o>0?'win':o<0?'scared':attacking?'attack':scared?'scared':'idle';
  if(o>0&&!CALM){const st=((t/200)|0)*200;for(let i=0;i<4;i++){const q=st/300+i*1.57;g.fillStyle='#ffe277';g.beginPath();g.arc(Math.cos(q)*32,-4+Math.sin(q)*28,2.6,0,7);g.fill()}}
  drawChar(g,b.ch,t,attacking?-14:scared?8:0,scared?.5:look,false,pose);
