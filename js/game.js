@@ -1914,7 +1914,7 @@ function drawSimba(g,t,arm,look){
  P(or,-7,-27,-3,-36,1,-28,5,-37,9,-28,13,-34,13,-25)}
 /* ---------- sprite karakter pixelated anime 60fps mulus, tenang & unik tiap karakter (gaya Bust-A-Move '99) ---------- */
 const PIXEL_CHARS=true;
-const PIX_CHAR=Array.from({length:16},(_,i)=>{const im=new Image();im.onload=()=>{if(typeof draw==='function'&&!document.hidden&&typeof me!=='undefined')draw(performance.now())};im.src='assets/chars/char-'+i+'.png?v=1.1.4';return im});
+const PIX_CHAR=Array.from({length:16},(_,i)=>{const im=new Image();im.onload=()=>{if(typeof draw==='function'&&!document.hidden&&typeof me!=='undefined')draw(performance.now())};im.src='assets/chars/char-'+i+'.png?v=1.1.5';return im});
 const PIX_GLOW=['rgba(79,214,138,','rgba(255,143,184,','rgba(217,160,102,','rgba(255,154,46,','rgba(160,140,255,','rgba(255,226,119,','rgba(150,225,255,','rgba(255,110,60,','rgba(190,90,255,','rgba(90,210,160,','rgba(255,110,150,','rgba(255,200,80,','rgba(255,170,70,','rgba(255,110,160,','rgba(255,40,70,','rgba(74,222,128,'];
 /* profil koreografi tenang & unik per karakter: tempo santai (ms), jeda berdiri natural (seq), gaya 60fps halus (st), kecepatan harmonik (sp), partikel (fx), dan apakah tampil samar saat idle (idleFx) */
 const CHAR_ANIM=[
@@ -1935,41 +1935,220 @@ const CHAR_ANIM=[
  {ms:215,seq:[0,0,1,0,2,0,0,0,3,3,0,0],st:'ghost',sp:.0032,fx:'laser',idleFx:1},      // 14 Sirna
  {ms:210,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'serpent',sp:.0034,fx:'emerald',idleFx:1}   // 15 Medusa
 ];
+/* ---------- Layer-2: VFX atribut independen (api, es, kembang api, sihir, laser) di titik jangkar tiap frame ---------- */
+const _ax=px=>-42+px*.65625,_ay=py=>-46+py*.65625;
+function drawPixFlame(g,x,y,sc,ang,t,hot){
+ g.save();g.translate(x,y);if(ang)g.rotate(ang);
+ const ph=t*.014,sw1=Math.sin(ph)*1.7*sc,sw2=Math.cos(ph*1.37)*1.4*sc,h1=(13.5+Math.sin(ph*1.9)*2.4)*sc,w1=(6.2+Math.cos(ph*1.5)*.7)*sc;
+ // cahaya hangat lembut di sekitar api
+ g.globalAlpha=.28+(hot?.14:0)+Math.sin(ph*1.3)*.06;
+ g.fillStyle='#ff7a18';g.beginPath();g.arc(sw1*.3,-h1*.45,w1*1.9,0,7);g.fill();
+ // lidah api luar merah-oranye
+ g.globalAlpha=.95;g.fillStyle='#ef4444';
+ g.beginPath();g.moveTo(-w1,0);g.quadraticCurveTo(-w1*1.1,-h1*.5,sw1,-h1*1.18);g.quadraticCurveTo(w1*1.1,-h1*.5,w1,0);g.quadraticCurveTo(0,w1*.45,-w1,0);g.fill();
+ // lidah api tengah oranye terang
+ g.fillStyle='#ff8a1f';
+ g.beginPath();g.moveTo(-w1*.78,0);g.quadraticCurveTo(-w1*.85,-h1*.45,sw2,-h1*.96);g.quadraticCurveTo(w1*.85,-h1*.45,w1*.78,0);g.quadraticCurveTo(0,w1*.35,-w1*.78,0);g.fill();
+ // inti kuning cerah
+ g.fillStyle='#ffe26a';
+ g.beginPath();g.moveTo(-w1*.48,0);g.quadraticCurveTo(-w1*.5,-h1*.35,-sw2*.5,-h1*.65);g.quadraticCurveTo(w1*.5,-h1*.35,w1*.48,0);g.fill();
+ // pusat putih panas
+ g.fillStyle='#fffbe6';g.beginPath();g.ellipse(0,-h1*.18,w1*.26,h1*.22,0,0,7);g.fill();
+ // bara kecil naik mandiri
+ const n=hot?4:2;
+ for(let i=0;i<n;i++){const p=((t*.0015+i/n)%1),ex=Math.sin(ph+i*2.4)*(w1*.8+p*3),ey=-h1*.6-p*14*sc;
+  g.globalAlpha=(1-p)*.95;g.fillStyle=i%2?'#ffe277':'#ff6b2b';const sz=Math.max(1.2,(2.2-p*1.2)*sc);g.fillRect(ex-sz*.5,ey-sz*.5,sz,sz)}
+ g.restore();
+}
+function drawSparkler(g,x,y,sc,t,burst){
+ g.save();g.translate(x,y);
+ const st=t*.02,n=burst?11:7;
+ g.globalAlpha=.32;g.fillStyle='#ffe277';g.beginPath();g.arc(0,0,(burst?10:5.2)*sc,0,7);g.fill();
+ g.globalAlpha=.95;
+ for(let i=0;i<n;i++){
+  const seed=i*2.399+Math.floor(t/65)*1.17,ang=seed+Math.sin(st+i)*.35;
+  const p=((t*.0045+i/n)%1),r=(burst?4+p*16:2+p*7.5)*sc;
+  const px=Math.cos(ang)*r,py=Math.sin(ang)*r+(burst?p*p*4*sc:0);
+  g.strokeStyle=burst?(i%4===0?'#fff':i%4===1?'#ffe277':i%4===2?'#ff6b6b':'#67e8f9'):(i%2?'#fffbe6':'#ffc53d');
+  g.lineWidth=burst?1.5:1.1;g.globalAlpha=(1-p)*.95;
+  g.beginPath();g.moveTo(px*.45,py*.45);g.lineTo(px,py);g.stroke();
+  g.fillStyle='#fff';g.fillRect(px-.8,py-.8,1.6,1.6);
+ }
+ g.globalAlpha=1;g.fillStyle='#fffbe6';star4(g,0,0,(burst?5.2:3.2)*sc,st*.5);
+ g.restore();
+}
+function drawIceCluster(g,x,y,sc,t,burst){
+ g.save();g.translate(x,y);
+ const q=t*.0022;
+ // halo dingin transparan (tidak pernah menempel buram)
+ g.globalAlpha=.26+Math.sin(t*.006)*.06;g.fillStyle='#7dd3fc';g.beginPath();g.arc(0,0,(burst?11:6.5)*sc,0,7);g.fill();
+ g.globalAlpha=.95;flake(g,0,Math.sin(t*.005)*1.4,4.4*sc,q,'#e0f7ff',1.3);
+ if(burst){
+  for(let i=0;i<5;i++){
+   const p=((t*.0028+i*.2)%1),ang=-.55+i*.28+Math.sin(t*.004+i)*.08,dist=(3+p*21)*sc;
+   const px=Math.cos(ang)*dist,py=Math.sin(ang)*dist,sz=(3.6-p*1.6)*sc;
+   g.save();g.translate(px,py);g.rotate(ang);g.globalAlpha=Math.sin(p*Math.PI)*.95;
+   g.fillStyle=i%2?'#e0f7ff':'#67e8f9';
+   g.beginPath();g.moveTo(sz*1.4,0);g.lineTo(0,-sz*.55);g.lineTo(-sz,0);g.lineTo(0,sz*.55);g.closePath();g.fill();
+   g.restore();
+  }
+ }else{
+  for(let i=0;i<2;i++){const a=q*1.6+i*3.14;g.globalAlpha=.75;g.fillStyle='#fff';star4(g,Math.cos(a)*7*sc,Math.sin(a)*5*sc,1.9*sc,a)}
+ }
+ g.restore();
+}
+function drawAttrFx(g,id,fi,t,md,extra){
+ const mBoost=extra&&extra.meter>=70?1.18:1;
+ const isAtk=fi===4||fi===5,isFear=fi===6||fi===7;
+ if(id===7){
+  // Raka: api tombak hidup mandiri di ujung tombak emas (semua 8 frame!)
+  const anc=[[99,58,1,0],[99,58,1,0],[99,58,1.04,0],[99,58,1.12,0],[91,70,1.25,.85],[95,66,1.5,1.22],[97,67,.58,.45],[97,65,.46,.35]][fi];
+  drawPixFlame(g,_ax(anc[0]),_ay(anc[1]),anc[2]*(isFear?1:mBoost),anc[3],t,isAtk||mBoost>1);
+ }else if(id===6){
+  // Yuki: kristal es melayang terpisah di atas telapak tangan & semburan es tajam tanpa noda pink
+  if(fi===3){drawIceCluster(g,_ax(98),_ay(54),1.05,t,false)}
+  else if(fi===4){drawIceCluster(g,_ax(30),_ay(60),.78,t,false);drawIceCluster(g,_ax(100),_ay(56),.88,t+600,false)}
+  else if(fi===5){drawIceCluster(g,_ax(95),_ay(70),1.15,t,true)}
+  else if(!isFear){const tw=Math.max(0,Math.sin(t*.0032));if(tw>.4){g.globalAlpha=(tw-.4)*1.3;g.fillStyle='#e0f7ff';star4(g,_ax(64),_ay(16),3.6*tw,t*.002);g.globalAlpha=1}}
+ }else if(id===10){
+  // Dara: kembang api meletik terus-menerus di ujung lidi, meledak meriah saat F5, dan berasap tipis saat panik
+  if(fi<=3){drawSparkler(g,_ax(31),_ay(94),1.0*mBoost,t,false)}
+  else if(fi===4){drawSparkler(g,_ax(19),_ay(100),1.25,t,false)}
+  else if(fi===5){drawSparkler(g,_ax(95),_ay(36),1.3,t,true)}
+  else{const x=_ax(fi===6?35:38),y=_ay(fi===6?58:60);for(let i=0;i<2;i++){const p=((t*.0012+i*.5)%1);g.globalAlpha=(1-p)*.45;g.fillStyle='#cbd5e1';g.beginPath();g.arc(x+Math.sin(t*.005+i)*2.5,y-p*11,1.6+p*2.4,0,7);g.fill()}g.globalAlpha=1}
+ }else if(id===11){
+  // Ratri: kilau permata mahkota saat idle & api kerajaan emas menari mandiri di telapak tangan saat attack
+  if(fi===4){drawPixFlame(g,_ax(94),_ay(64),.95,0,t,true)}
+  else if(fi===5){drawPixFlame(g,_ax(102),_ay(60),1.15,.32,t,true)}
+  else if(!isFear){const tw=Math.max(0,Math.sin(t*.0028));if(tw>.55){g.globalAlpha=(tw-.55)*2;g.fillStyle='#fff4dc';star4(g,_ax(66),_ay(26),3.5*tw,t*.002);g.globalAlpha=1}}
+ }else if(id===5){
+  // Lili: bintang ujung tongkat selalu berkilau mandiri di setiap frame
+  const anc=[[28,54,.85],[28,54,.85],[28,54,.9],[114,24,1.1],[96,30,1.25],[106,38,1.35],[34,56,.45],[34,56,.4]][fi];
+  const x=_ax(anc[0]),y=_ay(anc[1]),s=anc[2],tw=.5+.5*Math.sin(t*.009);
+  g.globalAlpha=.3*s;g.fillStyle='#ffe277';g.beginPath();g.arc(x,y,5.5*s,0,7);g.fill();
+  g.globalAlpha=.9;g.fillStyle='#fffbe6';star4(g,x,y,(2.5+2.2*tw)*s,t*.003);
+  if(isAtk||fi===3){for(let i=0;i<3;i++){const a=t*.004+i*2.094,r=(7+Math.sin(t*.008+i)*2)*s;g.fillStyle=i%2?'#ff9fb7':'#ffe277';star4(g,x+Math.cos(a)*r,y+Math.sin(a)*r,2*s,a)}}
+  g.globalAlpha=1;
+ }else if(id===4){
+  // Wira: kilatan kacamata anime di F3 & semburan kristal es mandiri di F4/F5
+  if(fi===3){const tw=.5+.5*Math.sin(t*.01);g.globalAlpha=.95;g.fillStyle='#fff';star4(g,_ax(92),_ay(43),2.6+2.6*tw,0);g.globalAlpha=1}
+  else if(fi===4){drawIceCluster(g,_ax(60),_ay(88),.85,t,false)}
+  else if(fi===5){drawIceCluster(g,_ax(106),_ay(70),1.05,t,true)}
+ }else if(id===3){
+  // Oyen: kilau berjalan di bilah pedang emas & percikan tebasan api saat attack
+  if(fi<=3){
+   const cyc=(t*.00065)%1;
+   if(cyc<.45){const u=cyc/.45,p1=fi===3?[84,83,116,46]:[82,87,110,108];
+    const gx=_ax(p1[0]+(p1[2]-p1[0])*u),gy=_ay(p1[1]+(p1[3]-p1[1])*u);
+    g.globalAlpha=Math.sin(u*Math.PI)*.95;g.fillStyle='#fffbe6';star4(g,gx,gy,3.4,u*2);g.globalAlpha=1}
+  }else if(isAtk){
+   const x=_ax(fi===4?112:110),y=_ay(fi===4?48:74);
+   for(let i=0;i<4;i++){const p=((t*.003+i*.25)%1),a=-.8+i*.5;g.globalAlpha=(1-p)*.95;g.fillStyle=i%2?'#ffe277':'#ff8a1f';star4(g,x+Math.cos(a)*p*12,y+Math.sin(a)*p*12-p*5,2.6*(1-p*.4),t*.01+i)}
+   g.globalAlpha=1;
+  }
+ }else if(id===1){
+  // Momo: bintang persik melayang di F3 & pusaran sihir hidup di F4/F5
+  if(fi===3){const x=_ax(96),y=_ay(52)+Math.sin(t*.006)*1.5;g.globalAlpha=.9;g.fillStyle='#ff9fd1';star4(g,x,y,3.6,t*.003);g.fillStyle='#fff';star4(g,x,y,1.8,-t*.003);g.globalAlpha=1}
+  else if(isAtk){
+   const pts=fi===4?[[68,86],[87,81]]:[[92,82],[104,68]];
+   for(let j=0;j<pts.length;j++){const x=_ax(pts[j][0]),y=_ay(pts[j][1]),r=5+Math.sin(t*.012+j)*1.5;
+    g.globalAlpha=.35;g.fillStyle='#ff7ac6';g.beginPath();g.arc(x,y,r,0,7);g.fill();
+    g.globalAlpha=.95;g.fillStyle='#fff';star4(g,x+Math.cos(t*.007+j*2)*r,y+Math.sin(t*.007+j*2)*r,2.2,t*.005)}
+   g.globalAlpha=1;
+  }
+ }else if(id===0){
+  // Cika: kilau ujung kunai & pusaran daun/angin saat attack
+  if(fi===3){const tw=.5+.5*Math.sin(t*.009);g.globalAlpha=.85;g.fillStyle='#fff';star4(g,_ax(33),_ay(79),2.5*tw+1,0);g.globalAlpha=1}
+  else if(isAtk){
+   const x=_ax(fi===4?108:112),y=_ay(fi===4?92:86);
+   for(let i=0;i<3;i++){const a=t*.008+i*2.094,r=6+Math.sin(t*.01+i)*2;g.save();g.globalAlpha=.85;g.translate(x+Math.cos(a)*r,y+Math.sin(a)*r);g.rotate(a+1.2);g.fillStyle='#4fd68a';g.beginPath();g.ellipse(0,0,3.2,1.5,0,0,7);g.fill();g.restore()}
+  }
+ }else if(id===2){
+  // Tupi: kilau busur di F3 & cincin angin pada ujung panah saat F4/F5
+  if(fi===3){const tw=.5+.5*Math.sin(t*.008);g.globalAlpha=.8;g.fillStyle='#ffe277';star4(g,_ax(95),_ay(24),2.4*tw+1,0);g.globalAlpha=1}
+  else if(isAtk){
+   const x=_ax(114),y=_ay(72),p=(t*.0035)%1;
+   g.globalAlpha=(1-p)*.9;g.strokeStyle='#ffe277';g.lineWidth=1.4;g.beginPath();g.ellipse(x+p*6,y,2+p*3,5+p*4,0,0,7);g.stroke();
+   g.fillStyle='#fff';star4(g,x,y,2.8,t*.008);g.globalAlpha=1;
+  }
+ }else if(id===8){
+  // Noir: kilatan mata merah di F3 & kabut bayangan hidup di tangan saat F4/F5
+  if(fi===3){const tw=.5+.5*Math.sin(t*.01);g.globalAlpha=.95;g.fillStyle='#ff3b5c';star4(g,_ax(73),_ay(47),3.2+2.4*tw,0);g.fillStyle='#fff';star4(g,_ax(73),_ay(47),1.8,0);g.globalAlpha=1}
+  else if(isAtk){
+   const x=_ax(fi===4?87:98),y=_ay(fi===4?81:76);
+   for(let i=0;i<4;i++){const a=t*.005+i*1.57,r=5+Math.sin(t*.009+i)*2.5;g.globalAlpha=.8;g.fillStyle=i%2?'#a855f7':'#e11d48';g.beginPath();g.arc(x+Math.cos(a)*r,y+Math.sin(a)*r,2.2,0,7);g.fill()}
+   g.globalAlpha=1;
+  }
+ }else if(id===9){
+  // Kuro: kilau logam tameng berkala saat idle & gelombang kejut emas saat F5
+  if(fi<=3){const cyc=(t*.00055)%1;if(cyc<.32){const u=cyc/.32;g.globalAlpha=Math.sin(u*Math.PI)*.85;g.fillStyle='#fffbe6';star4(g,_ax(98),_ay(76-6+u*12),3,u*2);g.globalAlpha=1}}
+  else if(fi===5){const p=(t*.0038)%1,x=_ax(106),y=_ay(76);g.globalAlpha=(1-p)*.9;g.strokeStyle='#ffe277';g.lineWidth=1.8;g.beginPath();g.arc(x,y,5+p*12,-1.1,1.1);g.stroke();g.globalAlpha=1}
+ }else if(id===12){
+  // Simba: kilau ceria di cakar lambaian F3 & kilatan cakaran di F5
+  if(fi===3){const tw=.5+.5*Math.sin(t*.009);g.globalAlpha=.85;g.fillStyle='#ffe277';star4(g,_ax(106),_ay(55),2.4+1.8*tw,t*.003);g.globalAlpha=1}
+  else if(fi===5){const p=(t*.004)%1,x=_ax(104),y=_ay(74);g.globalAlpha=(1-p)*.9;g.strokeStyle='#fff4dc';g.lineWidth=1.5;for(let i=-1;i<=1;i++){g.beginPath();g.moveTo(x-4,y+i*4-4);g.lineTo(x+4+p*6,y+i*4+4+p*4);g.stroke()}g.globalAlpha=1}
+ }else if(id===13){
+  // Cupid: kilau halo emas mengorbit lembut & hati pink melayang naik mandiri saat attack
+  if(!isFear){const a=t*.0026,hx=_ax(62)+Math.cos(a)*11,hy=_ay(14)+Math.sin(a)*2.6;g.globalAlpha=.85;g.fillStyle='#fffbe6';star4(g,hx,hy,2.4,a);g.globalAlpha=1}
+  if(fi===4){const tw=.5+.5*Math.sin(t*.012);g.globalAlpha=.5+.4*tw;heart(g,_ax(108),_ay(92),2.6+tw,'#ff5c93');g.globalAlpha=1}
+  else if(fi===5){for(let i=0;i<3;i++){const p=((t*.0016+i*.333)%1);g.globalAlpha=Math.sin(p*Math.PI)*.95;heart(g,_ax(104)+Math.sin(t*.005+i*2)*4+p*5,_ay(76)-p*16,2.2*(1-p*.3),'#ff5c93')}g.globalAlpha=1}
+ }else if(id===14){
+  // Sirna: mata merah berdenyut hidup mandiri, percikan charge di F4, & inti laser bergetar menyala di F5
+  if(fi<=3){const tw=.5+.5*Math.sin(t*.0055);g.globalAlpha=.28+.24*tw;g.fillStyle='#ff2a4d';g.beginPath();g.arc(_ax(62),_ay(42),3.2,0,7);g.arc(_ax(78),_ay(42),3.2,0,7);g.fill();g.globalAlpha=1}
+  else if(fi===4){const tw=.5+.5*Math.sin(t*.018);for(const[ex,ey]of[[62,46],[76,47]]){const x=_ax(ex),y=_ay(ey);g.globalAlpha=.9;g.fillStyle='#ff2a4d';star4(g,x,y,4+2.5*tw,t*.01);g.fillStyle='#fff';g.beginPath();g.arc(x,y,1.6,0,7);g.fill()}g.globalAlpha=1}
+  else if(fi===5){
+   const pulse=.75+.25*Math.sin(t*.035);
+   for(const[x1,y1,x2,y2]of[[58,46,110,68],[74,46,122,62]]){
+    g.globalAlpha=.85*pulse;g.strokeStyle='#ff2a4d';g.lineWidth=3.2;g.lineCap='round';g.beginPath();g.moveTo(_ax(x1),_ay(y1));g.lineTo(_ax(x2),_ay(y2));g.stroke();
+    g.strokeStyle='#fffbe6';g.lineWidth=1.2;g.beginPath();g.moveTo(_ax(x1),_ay(y1));g.lineTo(_ax(x2),_ay(y2));g.stroke();
+   }
+   for(let i=0;i<3;i++){const p=((t*.004+i*.33)%1);g.globalAlpha=1-p;g.fillStyle=i%2?'#ffe277':'#ff2a4d';g.fillRect(_ax(108+p*16),_ay(64)+(i-1)*4,2,2)}
+   g.globalAlpha=1;
+  }
+ }else if(id===15){
+  // Medusa: kilau mata zamrud hidup mandiri & sinar tatapan pembatuan berputar saat F4/F5
+  if(fi<=3){const tw=.5+.5*Math.sin(t*.005);g.globalAlpha=.25+.2*tw;g.fillStyle='#4ade80';g.beginPath();g.arc(_ax(54),_ay(47),3,0,7);g.arc(_ax(68),_ay(47),3,0,7);g.fill();g.globalAlpha=1}
+  else if(fi===4){const tw=.5+.5*Math.sin(t*.015);for(const[ex,ey]of[[54,52],[68,52]]){g.globalAlpha=.9;g.fillStyle='#4ade80';star4(g,_ax(ex),_ay(ey),3.8+2*tw,t*.008);g.fillStyle='#fff';g.beginPath();g.arc(_ax(ex),_ay(ey),1.5,0,7);g.fill()}g.globalAlpha=1}
+  else if(fi===5){
+   const q=t*.009;
+   for(const[ex,ey]of[[54,50],[68,50]]){const x=_ax(ex),y=_ay(ey);g.globalAlpha=.95;g.fillStyle='#4ade80';star4(g,x,y,7.2,q);g.fillStyle='#ecfdf5';star4(g,x,y,4,-q*1.3)}
+   g.globalAlpha=1;
+  }
+ }
+}
 function drawCharFx(g,cfg,t,md,joy){
  const active=md==='attack'||md==='win'||joy;
- if(!active&&!cfg.idleFx)return;
- const fx=cfg.fx,al=active?.85:.42,boost=md==='attack'?1.2:1,nMax=active?4:2;
+ if(!active)return;
+ const fx=cfg.fx,al=.78,boost=md==='attack'?1.18:1,nMax=3;
  if(fx==='star'||fx==='royal'){
-  const n=active?5:3;
-  for(let i=0;i<n;i++){const q=t*.0007*(i%2?-1:1)+i*(6.283/n),rad=(34+(i%2)*3)*boost,tw=.55+.45*Math.sin(t*.005+i*2.1);
+  for(let i=0;i<4;i++){const q=t*.0008*(i%2?-1:1)+i*1.57,rad=(34+(i%2)*3)*boost,tw=.55+.45*Math.sin(t*.006+i*2.1);
    g.globalAlpha=al*(.6+.4*tw);g.fillStyle=fx==='royal'?(i%2?'#ffe277':'#fff4dc'):(i%3===0?'#fff':i%3===1?'#ffe277':'#ff9fb7');
    star4(g,Math.cos(q)*rad,Math.sin(q)*rad*.88,2+1.8*tw,q*1.5)}
  }else if(fx==='snow'||fx==='rune'){
-  const n=active?4:2;
-  for(let i=0;i<n;i++){const q=t*.00055*(i%2?-1:1)+i*(6.283/n)+.4,rad=(34+(i%2)*3)*boost;
-   g.globalAlpha=al*(.6+.4*Math.sin(t*.004+i*1.9));
-   flake(g,Math.cos(q)*rad,Math.sin(q)*rad*.9,3.2,q+t*.0006,fx==='rune'?(i%2?'#c4b5fd':'#93c5fd'):(i%2?'#dff4ff':'#ffffff'),1.2)}
+  for(let i=0;i<3;i++){const q=t*.00065*(i%2?-1:1)+i*2.094+.4,rad=(34+(i%2)*3)*boost;
+   g.globalAlpha=al*(.6+.4*Math.sin(t*.005+i*1.9));
+   flake(g,Math.cos(q)*rad,Math.sin(q)*rad*.9,3.2,q+t*.0008,fx==='rune'?(i%2?'#c4b5fd':'#93c5fd'):(i%2?'#dff4ff':'#ffffff'),1.2)}
  }else if(fx==='leaf'||fx==='wind'){
   const col=fx==='leaf'?'#4fd68a':'#ffd166';
-  for(let i=0;i<3;i++){const q=t*.0016+i*2.094,r=32*boost,x=Math.cos(q)*r,y=Math.sin(q)*r*.75;
+  for(let i=0;i<3;i++){const q=t*.0018+i*2.094,r=32*boost,x=Math.cos(q)*r,y=Math.sin(q)*r*.75;
    g.save();g.globalAlpha=al;g.translate(x,y);g.rotate(q+1.2);g.fillStyle=col;g.beginPath();g.ellipse(0,0,3.8,1.9,0,0,7);g.fill();g.restore()}
  }else if(fx==='petal'||fx==='heart'){
-  for(let i=0;i<nMax;i++){const p=((t*.00038+i/nMax)%1),x=Math.sin(t*.002+i*2.4)*24,y=22-p*56;
+  for(let i=0;i<nMax;i++){const p=((t*.0005+i/nMax)%1),x=Math.sin(t*.0025+i*2.4)*24,y=22-p*56;
    g.globalAlpha=Math.sin(p*Math.PI)*al;
    if(fx==='heart'){heart(g,x,y,2.8,'#ff6fa3')}
    else{g.save();g.translate(x,y);g.rotate(t*.002+i);g.fillStyle='#ffb3d1';g.beginPath();g.ellipse(0,0,3.2,1.9,0,0,7);g.fill();g.restore()}}
  }else if(fx==='ember'||fx==='fire'||fx==='laser'||fx==='spark'){
   const c1=fx==='laser'?'#ff2e55':fx==='spark'?'#ffe277':'#ff8a1f',c2=fx==='laser'?'#ff99aa':'#fff4dc';
-  for(let i=0;i<nMax;i++){const p=((t*.00055+i/nMax)%1),x=(i-nMax/2+.5)*14+Math.sin(t*.004+i*2.2)*5,y=22-p*56;
+  for(let i=0;i<nMax;i++){const p=((t*.0007+i/nMax)%1),x=(i-nMax/2+.5)*15+Math.sin(t*.004+i*2.2)*5,y=22-p*56;
    g.globalAlpha=Math.sin(p*Math.PI)*al;g.fillStyle=i%2?c1:c2;
    if(fx==='spark')star4(g,x,y,2.4*(1-p*.4),t*.006+i);
    else{g.beginPath();g.arc(x,y,2.1*(1-p*.5),0,7);g.fill()}}
  }else if(fx==='shadow'||fx==='emerald'){
   const c1=fx==='emerald'?'#4ade80':'#9333ea',c2=fx==='emerald'?'#bbf7d0':'#e11d48';
-  for(let i=0;i<nMax;i++){const q=t*.001*(i%2?-1:1)+i*(6.283/nMax),r=31*boost,x=Math.cos(q)*r,y=Math.sin(q)*r*.85;
+  for(let i=0;i<3;i++){const q=t*.0012*(i%2?-1:1)+i*2.094,r=31*boost,x=Math.cos(q)*r,y=Math.sin(q)*r*.85;
    g.globalAlpha=al*(.55+.45*Math.sin(t*.005+i));g.fillStyle=i%2?c1:c2;g.beginPath();g.arc(x,y,2.3,0,7);g.fill()}
  }else if(fx==='shield'||fx==='meow'){
-  const q=t*.0014;g.globalAlpha=al;g.fillStyle=fx==='shield'?'#ffe277':'#ffb347';
+  const q=t*.0016;g.globalAlpha=al;g.fillStyle=fx==='shield'?'#ffe277':'#ffb347';
   star4(g,Math.cos(q)*30,-10+Math.sin(q*2)*8,3,q*1.8);
  }
  g.globalAlpha=1;
@@ -2069,6 +2248,8 @@ function drawChar(g,id,t,arm,look,noGlow,pose,extra){
   if(sx!==1||sy!==1)g.scale(sx,sy);
   g.translate(0,-38);
   g.drawImage(sp,fi*128,0,128,128,-42,-46,84,84);
+  // Layer-2: atribut hidup mandiri (api, es, kembang api, bintang, laser, dll.) tepat di titik jangkar frame
+  if(!noGlow)drawAttrFx(g,id,fi,anim?t:500,md,extra);
   // tetesan keringat saat panik & kilau kecil saat kombo besar
   if(!noGlow&&anim&&md==='scared'){
    for(let i=0;i<2;i++){const p=((t*.0022+i*.5)%1),side=i?-1:1,sx2=side*(21+p*12),sy2=-28-p*8+p*p*16;
