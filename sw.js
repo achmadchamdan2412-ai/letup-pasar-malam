@@ -1,4 +1,4 @@
-const CACHE_NAME = 'letup-pasar-malam-v1.1.6';
+const CACHE_NAME = 'letup-pasar-malam-v1.1.7';
 
 const PRECACHE_ASSETS = [
   './',
@@ -10,6 +10,7 @@ const PRECACHE_ASSETS = [
   './js/game.js',
   './js/app-bridge.js',
   './assets/home-bg.jpg',
+  './assets/fx/fire-dragon.png',
   './assets/chars/char-0.png',
   './assets/chars/char-1.png',
   './assets/chars/char-2.png',

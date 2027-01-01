@@ -128,10 +128,10 @@ const durasiSkill=id=>({0:3000,3:3000,4:4000,5:6000,6:3000,8:6000,9:1500,10:2000
 function useSkill(user,foe){if(user.dead||user.meter<100||user.frozen>0)return false;user.meter=0;const id=user.ch;user.jeda=durasiSkill(id);if(id===14&&!CALM)user.pow=POW;
  if(NET){if(user!==me)return false;let cols;if(id===9)clearBottom(me);if(id===12)cols=stealBalls(me,3);if(id===14)laserTop(me);const T=NET.bd[netNext()]||ai;netSend({t:'sk',id,cols,to:T.slot});
   for(const k of SRCK(id))(T.src=T.src||{})[k]=id;
-  T.flash=500;T.hurtT=Math.max(T.hurtT||0,2000);skillFx(T,id);skillQuake(T,id);cutin={t:1600,id,mine:true};me.skFx={id,mine:true,t:0,dur:1900};me.aura=3000;me.atkT=2200;[330,247,494,740].forEach((f,i)=>tone(f,.14,'sawtooth',.05,i*.07));
+  T.flash=500;T.hurtT=Math.max(T.hurtT||0,2000);skillFx(T,id,me);skillQuake(T,id);cutin={t:1600,id,mine:true};me.skFx={id,mine:true,t:0,dur:1900};me.aura=3000;me.atkT=2200;[330,247,494,740].forEach((f,i)=>tone(f,.14,'sawtooth',.05,i*.07));
   netSnap();hud();return true}
  foeFx(id,foe,user);
- foe.flash=500;foe.hurtT=Math.max(foe.hurtT||0,2000);skillFx(foe,id);cutin={t:1600,id,mine:user===me};me.skFx={id,mine:user===me,t:0,dur:1900};if(user!==me&&!CALM)me.shake=Math.max(me.shake||0,260);user.aura=3000;user.atkT=2200;[330,247,494,740].forEach((f,i)=>tone(f,.14,'sawtooth',.05,i*.07));
+ foe.flash=500;foe.hurtT=Math.max(foe.hurtT||0,2000);skillFx(foe,id,user);cutin={t:1600,id,mine:user===me};me.skFx={id,mine:user===me,t:0,dur:1900};if(user!==me&&!CALM)me.shake=Math.max(me.shake||0,260);user.aura=3000;user.atkT=2200;[330,247,494,740].forEach((f,i)=>tone(f,.14,'sawtooth',.05,i*.07));
  foe.chkT=Math.max(foe.chkT||0,720);hud();return true}
 
 /* ---------- papan ---------- */
@@ -943,7 +943,7 @@ function netApply(m,bb){const b=bb||ai;if(!b||b.dead||!Array.isArray(m.g))return
  b.meter=Math.max(0,Math.min(100,+m.m||0));b.frozen=Math.max(0,+m.fr||0);b.dark=Math.max(0,+m.dk||0);b.wobble=Math.max(0,+m.wb||0);b.love=Math.max(0,+m.lv||0);
  const ns=Math.max(0,Math.min(STACK_MAX,m.st|0)),os=b.stack|0;if(ns>os)b.stPop=STPOP;else if(ns<os&&!CALM){b.stGone=420;b.stGoneN=os-ns;b.stGoneAt=ns}b.stack=ns}
 function recvSkill(id,cols,A){if(!netOk(id)||!ai||me.dead)return;
- foeFx(id,me,null,cols);me.flash=500;me.hurtT=Math.max(me.hurtT||0,2000);skillFx(me,id);cutin={t:1600,id,mine:false};me.skFx={id,mine:false,t:0,dur:1900};if(!CALM)me.shake=Math.max(me.shake||0,260);if(A){A.aura=3000;A.atkT=2200;A.meter=0}
+ foeFx(id,me,null,cols);me.flash=500;me.hurtT=Math.max(me.hurtT||0,2000);skillFx(me,id,A);cutin={t:1600,id,mine:false};me.skFx={id,mine:false,t:0,dur:1900};if(!CALM)me.shake=Math.max(me.shake||0,260);if(A){A.aura=3000;A.atkT=2200;A.meter=0}
  [330,247,494,740].forEach((f,i)=>tone(f,.14,'sawtooth',.05,i*.07));
  netSnap();me.chkT=Math.max(me.chkT||0,720);hud()}
 function netRecv(m){if(!NET||!m)return;const f=m.f,B=NET.bd&&NET.bd[f];
@@ -1112,7 +1112,7 @@ function impact(b,x,y,col,n){if(CALM)return;b.hit={x,y,t:0};
  b.fx.push({k:'ring',x,y,vx:0,vy:0,t:0,life:240,r:26,c:col},{k:'ring',x,y,vx:0,vy:0,t:0,life:380,r:42,c:'#fff4dc'});
  for(let i=0;i<n;i++){const q=i/n*Math.PI*2+Math.random()*.4,v=2+Math.random()*3;b.fx.push({k:'spark',x:x+Math.cos(q)*R*.8,y:y+Math.sin(q)*R*.8,vx:Math.cos(q)*v,vy:Math.sin(q)*v,t:0,life:240+Math.random()*160,c:i%2?col:'#fff4dc'})}}
 function heart(g,x,y,r,c){g.fillStyle=c;g.beginPath();g.moveTo(x,y+r);g.bezierCurveTo(x-r*1.6,y-r*.1,x-r*.8,y-r*1.3,x,y-r*.4);g.bezierCurveTo(x+r*.8,y-r*1.3,x+r*1.6,y-r*.1,x,y+r);g.fill()}
-function skillFx(b,id){if(CALM)return;
+function skillFx(b,id,user){if(CALM)return;
  if(id===15){const rr=Math.random,add=o=>b.fx.push({vx:0,vy:0,t:0,...o});
   add({k:'ring',x:SX,y:DEAD/2,life:680,r:160,c:'#4ade80'});
   for(let i=0;i<26;i++)add({k:'star',x:rr()*W,y:DEAD*.2+rr()*DEAD*.7,vx:(rr()-.5)*1.4,vy:-1.2-rr()*2.6,life:750+rr()*500,r:3+rr()*5,c:i%3?'#4ade80':'#fde047',rot:rr()*6})}
@@ -1120,13 +1120,134 @@ function skillFx(b,id){if(CALM)return;
  for(let i=0;i<36;i++)add({k:'heart',x:rr()*W,y:DEAD*.3+rr()*DEAD*.7,vx:(rr()-.5)*1.5,vy:-1-rr()*3,life:900+rr()*600,r:5+rr()*8,c:i%3?'#ff5c8a':'#ffc2d4'})}if(id===12)clawStrike(b);if(id===4||id===6||id===9||id===11)iceBurst(b,id);if(id===0||id===8||id===10)breakCannon(b);if(id===5||id===8||id===11)sparkleBurst(b,id);const rr=Math.random,add=o=>b.fx.push({vx:0,vy:0,t:0,...o}),
  col=['#4fd68a','#ff8fb8','#d9a066','#ff9a2e','#cfd3ee','#ffe277','#bfeaff','#ff4d3d','#b06cf0','#2c8a6b','#f43f5e','#ffd166','#ff9a2e','#ff5c8a','#ff1744','#4ade80'][id];
  if(id===3)swordFx(b);
- if(id===7||id===11){add({k:'slash',x:0,y:b.drop+30,life:380,c:id===7?'#ffc53d':'#fff'});
+ if(id===7)dragonFx(b,user);
+ if(id===11){add({k:'slash',x:0,y:b.drop+30,life:380,c:'#fff'});
   for(let i=0;i<24;i++)add({k:'spark',x:i*14,y:b.drop+4,vx:(rr()-.5)*3,vy:2+rr()*4,life:420,c:i%2?col:'#fff4dc'})}
  if(id===4||id===6||id===9||id===11){add({k:'ring',x:SX,y:DEAD/2,life:520,r:150,c:col});
   for(let i=0;i<34;i++)add({k:'dot',x:rr()*W,y:rr()*DEAD*.6,vx:(rr()-.5)*2,vy:2+rr()*4,life:900,r:2+rr()*4,c:i%3?col:'#fff'})}
  if(id===0||id===8||id===10)for(let i=0;i<24;i++){const L=rr()<.5;add({k:'dot',x:L?-8:W+8,y:rr()*DEAD,vx:(L?1:-1)*(4+rr()*5),vy:(rr()-.5)*3,life:800,r:3+rr()*3,c:i%3?col:'#fff4dc'})}
  if(id===5||id===8||id===11){add({k:'ring',x:SX,y:DEAD/2,life:560,r:170,c:col});
   for(let i=0;i<30;i++)add({k:'dot',x:rr()*W,y:rr()*DEAD,vx:0,vy:-.6-rr()*1.6,life:900,r:2+rr()*3,c:i%2?col:'#fff'})}}
+/* ---------- Gempuran Api (Raka): Naga Api melintas dari layar pemakai ke layar lawan sambil menyembur api ---------- */
+const DRAGON_IMG=new Image();DRAGON_IMG.src='assets/fx/fire-dragon.png?v=1.1.7';
+function dragonFx(target,user){if(CALM)return;
+ const dir=(target===me)?-1:1,seed=Math.random()*1000,cy=target.drop+target.dshift;
+ // Fase 1: Naga api bangkit & melintas keluar dari layar pemakai menuju layar lawan
+ if(user)user.fx.push({vx:0,vy:0,t:0,k:'dragon',role:'launch',dir,y:150,life:680,seed});
+ // Fase 2: Naga api tiba di layar lawan, menyapu langit-langit & menyemburkan api membara
+ target.dsHold=760;target.shk={w:720,d:620};
+ target.fx.push({vx:0,vy:0,t:-380,k:'dragon',role:'strike',dir,y:cy,life:1320,seed});
+ // Efek suara auman naga + semburan api + hentakan langit-langit
+ tone(145,.42,'sawtooth',.075,0,62);tone(220,.36,'triangle',.06,.04,92);tone(310,.22,'sawtooth',.04,.1,150);
+ if(ac&&!efekMati){try{bnoise(.65,.18,ac.currentTime+.38,420)}catch(e){}}
+ tone(68,.5,'sine',.13,.62,36);tone(180,.35,'sawtooth',.06,.52,70);tone(520,.25,'triangle',.045,.58,240)}
+function drawDragonBreath(g,mx,my,ang,len,spread,e,seed){
+ g.save();g.translate(mx,my);g.rotate(ang);
+ const ph=e*.028;
+ // cahaya pijar semburan di depan rahang naga
+ const gr=g.createRadialGradient(len*.35,0,4,len*.35,0,len*.72);
+ gr.addColorStop(0,'rgba(255,245,190,.65)');gr.addColorStop(.45,'rgba(255,115,24,.38)');gr.addColorStop(1,'rgba(239,68,68,0)');
+ g.fillStyle=gr;g.beginPath();g.ellipse(len*.38,0,len*.72,spread*1.45,0,0,7);g.fill();
+ // lidah api kerucut berlapis (merah luar -> oranye -> kuning -> inti putih panas)
+ for(const[col,lK,sK,off]of[['rgba(220,38,38,.88)',1.05,1.08,0],['rgba(255,122,24,.94)',.88,.78,1.2],['rgba(255,214,64,.96)',.66,.48,2.4],['#fffbe6',.38,.22,3.6]]){
+  g.fillStyle=col;g.beginPath();g.moveTo(-4,0);
+  const w1=spread*sK*(.85+.25*Math.sin(ph+off)),w2=spread*sK*(.85+.25*Math.cos(ph*1.2+off));
+  g.quadraticCurveTo(len*lK*.45,-w1*.75,len*lK,-w1*.35+Math.sin(ph*1.4+off)*6);
+  g.quadraticCurveTo(len*lK*1.12,Math.sin(ph*1.7+off)*5,len*lK,w2*.35+Math.cos(ph*1.3+off)*6);
+  g.quadraticCurveTo(len*lK*.45,w2*.75,-4,0);g.closePath();g.fill();
+ }
+ // gumpalan api & percikan bara terbang mengikuti semburan
+ for(let i=0;i<11;i++){
+  const p=((e*.0042+i/11+seed*.01)%1),bx=6+p*len*1.08,by=Math.sin(ph*.9+i*2.3)*spread*(.25+p*.8);
+  g.globalAlpha=(1-p)*.92;g.fillStyle=i%3===0?'#fffbe6':i%3===1?'#ffd166':'#ff5a1f';
+  g.beginPath();g.arc(bx,by,(3.5+p*5)*(1-p*.55),0,7);g.fill();
+ }
+ g.restore()}
+function drawDragon(g,p){
+ const e=p.t,cl=x=>Math.max(0,Math.min(1,x)),dir=p.dir||1,
+  rg=n=>{const x=Math.sin(p.seed+n*12.9898)*43758.5453;return x-Math.floor(x)};
+ const DW=208,DH=104,fi=((e/85)|0)&3;
+ g.save();
+ if(p.role==='launch'){
+  // Melintas dari karakter Raka di sudut kiri-bawah (atau kanan-bawah jika lawan) menembus tepi layar menuju papan lawan
+  const u=cl(e/p.life),eu=u*u*(3-2*u),out=cl((p.life-e)/140);
+  const x0=dir>0?-45:W+45,x1=dir>0?W+125:-125;
+  const x=x0+(x1-x0)*eu,y=415-(415-155)*Math.pow(u,.82)+Math.sin(u*9)*10;
+  const pitch=-.36*(1-u*.35);
+  // kilatan api awal saat naga dipanggil
+  if(e<260){const fk=1-e/260;g.globalAlpha=fk*.55;g.fillStyle='#ff8a1f';g.beginPath();g.arc(dir>0?56:W-56,445,28+(1-fk)*70,0,7);g.fill()}
+  // jejak pita api mengekor di belakang naga
+  for(let i=1;i<=12;i++){
+   const tu=cl(u-i*.035);if(tu<=0)break;
+   const teu=tu*tu*(3-2*tu),tx=x0+(x1-x0)*teu-dir*42,ty=415-(415-155)*Math.pow(tu,.82)+Math.sin(tu*9)*10;
+   g.globalAlpha=(1-i/13)*.6*out;g.fillStyle=i<4?'#ffe277':i<8?'#ff7a18':'#dc2626';
+   g.beginPath();g.arc(tx,ty,16-i*1.05,0,7);g.fill();
+  }
+  // semburan api dari rahang naga + sprite 4-frame naga
+  g.globalAlpha=out;
+  g.save();g.translate(x,y);g.scale(dir,1);g.rotate(pitch);
+  drawDragonBreath(g,84,2,.08,76+u*32,16+u*8,e,p.seed);
+  g.imageSmoothingEnabled=false;
+  if(DRAGON_IMG.complete&&DRAGON_IMG.naturalWidth)g.drawImage(DRAGON_IMG,fi*256,0,256,128,-DW/2,-DH/2,DW,DH);
+  g.restore();
+ }else{
+  // Tiba di layar lawan: menyapu langit-langit sambil menyembur api besar membakar & menekan langit-langit!
+  const flyMs=760,u=cl(e/flyMs),out=cl((p.life-e)/320),cy=p.y;
+  const x0=dir>0?-115:W+115,x1=dir>0?W+135:-135;
+  const x=x0+(x1-x0)*u,y=cy+34+Math.sin(u*8)*11;
+  const reach=dir>0?cl((x+70)/W):cl((W-(x-70))/W);
+  // garis bara membara & retakan panas di langit-langit yang disapu api naga
+  if(reach>0){
+   const fade=cl(1-(e-560)/700)*out;
+   const rx0=dir>0?0:W*(1-reach),rx1=dir>0?W*reach:W;
+   g.globalAlpha=fade*.92;g.lineCap='round';
+   g.strokeStyle='rgba(239,68,68,.9)';g.lineWidth=16*fade+3;g.beginPath();g.moveTo(rx0,cy);g.lineTo(rx1,cy);g.stroke();
+   g.strokeStyle='#ff9a2e';g.lineWidth=9*fade+2;g.beginPath();g.moveTo(rx0,cy);g.lineTo(rx1,cy);g.stroke();
+   g.strokeStyle='#fffbe6';g.lineWidth=3.5*fade+1;g.beginPath();g.moveTo(rx0,cy);g.lineTo(rx1,cy);g.stroke();
+   // lidah api & retakan bara di sepanjang langit-langit
+   g.strokeStyle='#ffd166';g.lineWidth=2;
+   for(let i=0;i<11;i++){
+    const cx0=(i+.3+rg(i)*.4)*W/11;
+    if(cx0<rx0||cx0>rx1)continue;
+    const lg=16+rg(i+20)*32;g.beginPath();let kx=cx0,ky=cy;g.moveTo(kx,ky);
+    for(let k=1;k<=4;k++){kx+=(rg(i*7+k)-.5)*15;ky+=lg/4;g.lineTo(kx,ky)}g.stroke();
+   }
+  }
+  // jejak api & naga melintas menyembur api besar ke bawah-depan
+  if(e<flyMs+160){
+   const dAl=cl((flyMs+160-e)/160);
+   for(let i=1;i<=10;i++){
+    const tu=cl(u-i*.038);if(tu<=0)break;
+    const tx=x0+(x1-x0)*tu-dir*44,ty=cy+34+Math.sin(tu*8)*11;
+    g.globalAlpha=(1-i/11)*.52*dAl;g.fillStyle=i<4?'#ffd166':'#ef4444';
+    g.beginPath();g.arc(tx,ty,15-i*1.1,0,7);g.fill();
+   }
+   g.globalAlpha=dAl;
+   g.save();g.translate(x,y);g.scale(dir,1);g.rotate(.08+Math.sin(u*8)*.05);
+   // semburan api raksasa menyapu papan & langit-langit
+   drawDragonBreath(g,82,4,.42,135,34,e,p.seed);
+   g.imageSmoothingEnabled=false;
+   if(DRAGON_IMG.complete&&DRAGON_IMG.naturalWidth)g.drawImage(DRAGON_IMG,fi*256,0,256,128,-DW/2,-DH/2,DW,DH);
+   g.restore();
+  }
+  // hujan percikan bara api di sepanjang sapuan naga
+  for(let i=0;i<34;i++){
+   const xi=rg(i+60)*W,prog=dir>0?xi/W:(W-xi)/W,bt=prog*flyMs*.82,age=e-bt;
+   if(age<0||age>720)continue;
+   const k=age/720,sx=xi+(rg(i+90)-.5)*56*k+dir*26*k,sy=cy+12+(.06+rg(i+30)*.16)*age+.00018*age*age;
+   g.globalAlpha=out*(1-k);g.fillStyle=i%3===0?'#fffbe6':i%3===1?'#ffd166':'#ff5a1f';
+   if(i%4===0)star4(g,sx,sy,2.5+rg(i)*3.5*(1-k),k*6+i);
+   else{g.beginPath();g.arc(sx,sy,2+rg(i)*3*(1-k),0,7);g.fill()}
+  }
+  // gelombang kejut api & kilatan panas saat langit-langit terhantam
+  if(e>310){
+   const k=cl((e-310)/560);g.globalAlpha=out*(1-k);
+   g.strokeStyle='#ffe277';g.lineWidth=6*(1-k)+1;g.beginPath();g.ellipse(W/2,cy+10,26+k*235,10+k*46,0,0,7);g.stroke();
+   g.strokeStyle='#ff5a1f';g.lineWidth=3.5*(1-k)+1;g.beginPath();g.ellipse(W/2,cy+10,12+k*180,6+k*30,0,0,7);g.stroke();
+   const fl=cl(1-(e-310)/340);if(fl>0){g.globalAlpha=fl*.36;g.fillStyle='#ff8a1f';g.fillRect(0,0,W,H)}
+  }
+ }
+ g.restore()}
 /* ---------- Tebasan Langit: pedang suci menebas langit-langit ---------- */
 function swordFx(b){if(CALM)return;const cy=b.drop+b.dshift;
  b.dsHold=520;b.shk={w:480,d:560};b.fx.push({vx:0,vy:0,t:0,k:'sword',x:0,y:cy,life:1300,seed:Math.random()*1000});
@@ -1284,6 +1405,7 @@ function drawFx(g,b){if(b.pow>0)drawPow(g,b);if(b.terror>0)drawTerror(g,b);if(b.
   else if(p.k==='laser'){const e=Math.min(1,k*3),x0=p.d>0?0:W,x1=x0+p.d*W*e;g.lineCap='round';g.strokeStyle='#ff1744';g.lineWidth=16*(1-k)+3;g.moveTo(x0,p.y);g.lineTo(x1,p.y);g.stroke();g.beginPath();g.strokeStyle='#fff';g.lineWidth=5*(1-k)+1;g.moveTo(x0,p.y);g.lineTo(x1,p.y);g.stroke()}
   else if(p.k==='zap'){g.lineJoin='round';g.lineCap='round';for(const[w,c]of[[6,'#ff1744'],[1.8,'#fff']]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();for(const[x1,y1,x2,y2]of p.segs){const j=()=>(Math.random()-.5)*9;g.moveTo(x1,y1);g.lineTo((x1+x2)/2+j(),(y1+y2)/2+j());g.lineTo(x2,y2)}g.stroke()}}
   else if(p.k==='sword'){g.globalAlpha=1;drawSword(g,p)}
+  else if(p.k==='dragon'){g.globalAlpha=1;drawDragon(g,p)}
   else if(p.k==='slash'){g.strokeStyle=p.c;g.lineWidth=12*(1-k)+1;g.lineCap='round';const e=Math.min(1,k*3);g.moveTo(-10,p.y-40);g.lineTo(-10+(W+20)*e,p.y-40+80*e);g.stroke()}
   else if(p.k==='flash'){g.fillStyle='#fff4a8';for(let i=0;i<16;i++){const q=i*Math.PI/8,r=(i%2?.4:1)*p.r*(1-k*.4);g.lineTo(p.x+Math.cos(q)*r,p.y+Math.sin(q)*r)}g.fill()}
   else{g.fillStyle=p.k==='smoke'?'#c9cbe0':p.c;if(p.k==='smoke')g.globalAlpha*=.45;g.arc(p.x,p.y,p.k==='smoke'?p.r*(1+k):p.r*(1-k*.5),0,7);g.fill()}}
