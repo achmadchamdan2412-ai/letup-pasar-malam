@@ -1,4 +1,4 @@
-const CACHE_NAME = 'letup-pasar-malam-v1.1.3';
+const CACHE_NAME = 'letup-pasar-malam-v1.1.4';
 
 const PRECACHE_ASSETS = [
   './',
