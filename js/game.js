@@ -1131,7 +1131,7 @@ function skillFx(b,id,user){if(CALM)return;
  if(id===5||id===8||id===11){add({k:'ring',x:SX,y:DEAD/2,life:560,r:170,c:col});
   for(let i=0;i<30;i++)add({k:'dot',x:rr()*W,y:rr()*DEAD,vx:0,vy:-.6-rr()*1.6,life:900,r:2+rr()*3,c:i%2?col:'#fff'})}}
 /* ---------- Gempuran Api (Raka): Naga Api raksasa melintas penuh lintas layar (dari papan pemain melintasi tengah ke papan lawan sambil menyembur api) ---------- */
-const DRAGON_IMG=new Image();DRAGON_IMG.src='assets/fx/fire-dragon.png?v=1.1.8';
+const DRAGON_IMG=new Image();DRAGON_IMG.src='assets/fx/fire-dragon.png?v=1.1.9';
 function dragonFx(target,user){if(CALM)return;
  const fromMe=target!==me,dir=fromMe?1:-1,seed=Math.random()*1000,cy=target.drop+target.dshift;
  // 1. Sinematik naga raksasa di kanvas overlay penuh (melintas utuh tanpa terpotong tepi papan & di atas flash cut-in!)
@@ -1215,55 +1215,103 @@ function drawCrossFx(t){
   const fromR=p.fromMe?rMe:(rFoe&&rFoe.width>10?rFoe:rMe);
   const toR=p.fromMe?(rFoe&&rFoe.width>10?rFoe:rMe):rMe;
   const dir=(toR.left+toR.width*.5)>=(fromR.left+fromR.width*.5)?1:-1;
-  // Titik jalur lintas layar: 0=Raka di papan asal -> 1=naik gagah di papan asal -> 2=tiba di papan lawan -> 3=menyapu habis papan lawan!
-  const p0x=fromR.left+fromR.width*.24,p0y=fromR.top+fromR.height*.82;
-  const p1x=fromR.left+fromR.width*(dir>0?.62:.16),p1y=fromR.top+fromR.height*.34;
-  const p2x=toR.left+toR.width*(dir>0?.18:.82),p2y=toR.top+toR.height*.26;
-  const p3x=toR.left+toR.width*(dir>0?1.14:-.14),p3y=toR.top+toR.height*.29;
-  const posAt=ms=>{
-   if(ms<520){const u=cl(ms/520),eu=1-(1-u)*(1-u);return{x:p0x+(p1x-p0x)*eu,y:p0y+(p1y-p0y)*eu-Math.sin(u*Math.PI)*24,rot:Math.atan2(p1y-p0y,Math.max(40,(p1x-p0x)*dir))*.45,sc:.55+.45*eu,br:.55+.35*u,str:0}}
-   if(ms<1300){const u=cl((ms-520)/780),eu=u*u*(3-2*u);return{x:p1x+(p2x-p1x)*eu,y:p1y+(p2y-p1y)*eu+Math.sin(u*Math.PI*2)*16,rot:Math.atan2(p2y-p1y,Math.abs(p2x-p1x)+1)*.45+Math.sin(u*Math.PI*2)*.07,sc:1.05,br:.95,str:.25*u}}
-   const u=cl((ms-1300)/1050);return{x:p2x+(p3x-p2x)*u,y:p2y+(p3y-p2y)*u+Math.sin(u*Math.PI*3)*13,rot:.10+Math.sin(u*Math.PI*3)*.06,sc:1.12,br:1.35,str:1}
+  // Titik jalur lintas layar (C1 Hermite spline agar badan naga melengkung luwes di 60fps!):
+  // P0=Raka -> P1=naik gagah di papan asal -> P2=tiba di papan lawan -> P3=menyapu habis papan lawan
+  const p0={x:fromR.left+fromR.width*.24,y:fromR.top+fromR.height*.82};
+  const p1={x:fromR.left+fromR.width*(dir>0?.62:.16),y:fromR.top+fromR.height*.34};
+  const p2={x:toR.left+toR.width*(dir>0?.18:.82),y:toR.top+toR.height*.26};
+  const p3={x:toR.left+toR.width*(dir>0?1.16:-.16),y:toR.top+toR.height*.29};
+  const m0x=(p1.x-p0.x)*1.08,m0y=(p1.y-p0.y)*1.08;
+  const m1x=(p2.x-p0.x)*.5,m1y=(p2.y-p0.y)*.5;
+  const m2x=(p3.x-p1.x)*.5,m2y=(p3.y-p1.y)*.5;
+  const m3x=(p3.x-p2.x),m3y=(p3.y-p2.y);
+  const herm=(a,b,ma,mb,u)=>{const u2=u*u,u3=u2*u;return(2*u3-3*u2+1)*a+(u3-2*u2+u)*ma+(-2*u3+3*u2)*b+(u3-u2)*mb};
+  const curvePt=ms=>{
+   let x,y;
+   if(ms<0){const k=ms/520;x=p0.x+m0x*k;y=p0.y+m0y*k}
+   else if(ms<520){const u=ms/520;x=herm(p0.x,p1.x,m0x,m1x,u);y=herm(p0.y,p1.y,m0y,m1y,u)}
+   else if(ms<1280){const u=(ms-520)/760;x=herm(p1.x,p2.x,m1x,m2x,u);y=herm(p1.y,p2.y,m1y,m2y,u)}
+   else{const u=(ms-1280)/1070;x=herm(p2.x,p3.x,m2x,m3x,u);y=herm(p2.y,p3.y,m2y,m3y,u)}
+   return{x,y:y+Math.sin(ms*.009)*13*cl(ms/240)}
   };
-  const cur=posAt(e);
-  const baseSc=Math.max(.75,Math.min(1.55,Math.min(fromR.width,toR.width)/260))*cur.sc;
-  const DW=256*baseSc,DH=128*baseSc,fi=((e/80)|0)&3;
+  const scK=e<520?(.62+.38*(1-(1-e/520)*(1-e/520))):(e<1280?1.05:1.12);
+  const str=e<520?0:(e<1280?.25*(e-520)/760:1);
+  const baseSc=Math.max(.75,Math.min(1.55,Math.min(fromR.width,toR.width)/260))*scK;
+  const DW=256*baseSc,DH=128*baseSc;
+  const frames=DRAGON_IMG.naturalWidth>=1900?8:4;
+  const fi=((e/65)|0)%frames;
   const fadeIn=cl(e/140),fadeOut=cl((dur-e)/260),al=fadeIn*fadeOut;
+
+  // Sampel kurva berdasarkan panjang busur (arc-length) agar panjang tubuh naga presisi & tidak melar/gepeng saat berbelok
+  const S=64,pts=[];
+  let cumD=0;
+  for(let k=0;k<S;k++){
+   const pt=curvePt(e-k*12);
+   if(k>0)cumD+=Math.hypot(pt.x-pts[k-1].x,pt.y-pts[k-1].y);
+   pts.push({x:pt.x,y:pt.y,d:cumD});
+  }
+  const sampleSpine=dist=>{
+   let k=0;
+   while(k<S-2&&pts[k+1].d<dist)k++;
+   const a=pts[k],b=pts[k+1],seg=b.d-a.d||1,f=Math.max(0,(dist-a.d)/seg);
+   const x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f;
+   const pf=pts[Math.max(0,k-1)],pb=pts[Math.min(S-1,k+2)];
+   let tx=pf.x-pb.x,ty=pf.y-pb.y,tl=Math.hypot(tx,ty)||1;
+   return{x,y,tx:tx/tl,ty:ty/tl};
+  };
+  const headS=sampleSpine(32*baseSc),midS=sampleSpine(128*baseSc),tailS=sampleSpine(208*baseSc);
 
   fxCtx.save();
   // 1. Lingkaran api pemanggilan di dekat karakter Raka saat mulai muncul
   if(e<540){
    const k=e/540;fxCtx.globalAlpha=(1-k)*.75;
-   fxCtx.strokeStyle='#ffe277';fxCtx.lineWidth=4*(1-k)+1.5;fxCtx.beginPath();fxCtx.arc(p0x,p0y,22+k*95*baseSc,0,7);fxCtx.stroke();
-   fxCtx.fillStyle='rgba(255,122,24,'+((1-k)*.32)+')';fxCtx.beginPath();fxCtx.arc(p0x,p0y,18+k*70*baseSc,0,7);fxCtx.fill();
+   fxCtx.strokeStyle='#ffe277';fxCtx.lineWidth=4*(1-k)+1.5;fxCtx.beginPath();fxCtx.arc(p0.x,p0.y,22+k*95*baseSc,0,7);fxCtx.stroke();
+   fxCtx.fillStyle='rgba(255,122,24,'+((1-k)*.32)+')';fxCtx.beginPath();fxCtx.arc(p0.x,p0.y,18+k*70*baseSc,0,7);fxCtx.fill();
   }
-  // 2. Jejak pita api panjang mengekor melintasi layar & melewati celah antar-papan!
-  for(let i=1;i<=16;i++){
-   const tm=e-i*32;if(tm<0)break;
-   const tp=posAt(tm),f=1-i/17;
-   fxCtx.globalAlpha=f*.55*al;
-   fxCtx.fillStyle=i<5?'#ffe277':i<10?'#ff7a18':'#dc2626';
-   fxCtx.beginPath();fxCtx.arc(tp.x-dir*55*baseSc,tp.y+4*baseSc,(22-i*1.1)*baseSc,0,7);fxCtx.fill();
+  // 2. Jejak pita api panjang mengekor lembut mengikuti kurva ekor melintasi celah antar-papan
+  for(let i=0;i<16;i++){
+   const sp=sampleSpine(DW*(.86+i*.075)),f=1-i/16;
+   fxCtx.globalAlpha=f*.52*al;
+   fxCtx.fillStyle=i<4?'#ffe277':i<9?'#ff7a18':'#dc2626';
+   fxCtx.beginPath();fxCtx.arc(sp.x,sp.y,(19-i*1.05)*baseSc,0,7);fxCtx.fill();
   }
-  // 3. Naga Api raksasa + aura kontras tinggi + semburan api kerucut raksasa dari mulut!
+  // 3. Aura gelap-bara sepanjang lekukan tubuh naga agar siluet 100% menonjol di atas bola warna-warni
   fxCtx.globalAlpha=al;
-  fxCtx.save();
-  fxCtx.translate(cur.x,cur.y);
-  fxCtx.scale(dir,1);
-  fxCtx.rotate(cur.rot);
-  // Aura gelap-bara lembut di belakang tubuh naga agar siluet naga 100% menonjol di atas bola warna-warni!
-  const bgG=fxCtx.createRadialGradient(0,0,10*baseSc,0,0,130*baseSc);
-  bgG.addColorStop(0,'rgba(40,8,4,.52)');bgG.addColorStop(.55,'rgba(239,68,68,.26)');bgG.addColorStop(1,'rgba(239,68,68,0)');
-  fxCtx.fillStyle=bgG;fxCtx.beginPath();fxCtx.ellipse(0,0,135*baseSc,68*baseSc,0,0,7);fxCtx.fill();
-  // Semburan api raksasa keluar dari mulut naga (mengarah ke depan-bawah saat menyapu papan lawan!)
-  const bAng=cur.str>.5?.46:.12,bLen=(115+cur.str*85)*baseSc,bSpr=(24+cur.str*28)*baseSc;
-  drawDragonBreath(fxCtx,104*baseSc,4*baseSc,bAng,bLen,bSpr,e,p.seed);
-  // Sprite Naga Api 4-frame tajam
+  for(const[sp,rx,ry]of[[tailS,72,44],[midS,86,52],[headS,76,52]]){
+   const bgG=fxCtx.createRadialGradient(sp.x,sp.y,8*baseSc,sp.x,sp.y,rx*baseSc);
+   bgG.addColorStop(0,'rgba(36,8,4,.46)');bgG.addColorStop(.55,'rgba(239,68,68,.20)');bgG.addColorStop(1,'rgba(239,68,68,0)');
+   fxCtx.fillStyle=bgG;fxCtx.beginPath();fxCtx.ellipse(sp.x,sp.y,rx*baseSc,ry*baseSc,0,0,7);fxCtx.fill();
+  }
+  // 4. Tubuh & ekor Naga Api (8-frame + 22 irisan melengkung real-time 60fps mengikuti jalur lintasan!)
   fxCtx.imageSmoothingEnabled=false;
   if(DRAGON_IMG.complete&&DRAGON_IMG.naturalWidth){
-   fxCtx.drawImage(DRAGON_IMG,fi*256,0,256,128,-DW/2,-DH/2,DW,DH);
+   const NS=22,sw=192/NS,dw=(sw/256)*DW+2.0;
+   for(let i=0;i<NS;i++){
+    const sx0=i*sw,sxMid=sx0+sw*.5;
+    const sp=sampleSpine(((256-sxMid)/256)*DW);
+    const tailF=Math.max(0,(192-sxMid)/192);
+    const rip=Math.sin(e*.015-tailF*5.4)*tailF*7.5*baseSc;
+    const px=sp.x-sp.ty*rip,py=sp.y+sp.tx*rip;
+    const rot=Math.atan2(sp.ty,Math.max(.18,sp.tx*dir));
+    fxCtx.save();
+    fxCtx.translate(px,py);
+    fxCtx.scale(dir,1);
+    fxCtx.rotate(rot);
+    fxCtx.drawImage(DRAGON_IMG,fi*256+sx0,0,sw+.7,128,-dw*.5,-DH*.5,dw,DH);
+    fxCtx.restore();
+   }
+   // 5. Kepala Naga tajam utuh (tanpa distorsi) + semburan api raksasa keluar tepat dari rahangnya!
+   const hRot=Math.atan2(headS.ty,Math.max(.18,headS.tx*dir));
+   fxCtx.save();
+   fxCtx.translate(headS.x,headS.y);
+   fxCtx.scale(dir,1);
+   fxCtx.rotate(hRot);
+   const bAng=str>.5?.44:.10,bLen=(115+str*90)*baseSc,bSpr=(24+str*30)*baseSc;
+   drawDragonBreath(fxCtx,10*baseSc,8*baseSc,bAng,bLen,bSpr,e,p.seed);
+   fxCtx.imageSmoothingEnabled=false;
+   fxCtx.drawImage(DRAGON_IMG,fi*256+190.5,0,65.5,128,-33.5*baseSc,-DH*.5,65.5*baseSc,DH);
+   fxCtx.restore();
   }
-  fxCtx.restore();
   fxCtx.restore();
  }
 }
