@@ -508,17 +508,17 @@ function face(c,id,sil){if(!c)return;const g=c.getContext('2d');g.setTransform(1
 const ORDER=[0,1,2,3,4,5,12,6,7,8,9,10,11,13,14,15]; // Simba terbuka sejak awal, Medusa terbuka setelah level 20
 function cards(sel,skip=-1){return `<div class="cards" id="cs">${ORDER.map(i=>{const c=CHARS[i];return i===skip?'':`<button data-i="${i}" aria-pressed="${i===sel}" ${open_(i)?'':'disabled data-lock="1"'}><canvas width="128" height="128"></canvas>${open_(i)?c.n:'???'}</button>`}).join('')}</div>`}
 const detail=()=>`<div class="cd" id="cd"><canvas id="cprev" width="256" height="256" title="Ketuk untuk lihat animasi skill" style="cursor:pointer"></canvas><div><b id="cdn"></b><div id="cdt"></div></div></div>`;
-let prevChar=0,prevAtk=0,prevTok=0;
+let prevChar=0,prevAtk=0,prevAtk0=0,prevTok=0;
 function startCharPreview(i){
- prevChar=i;prevAtk=0;const c=$('cprev');if(!c)return;
- c.onclick=()=>{prevAtk=performance.now()+1100};
+ prevChar=i;prevAtk=0;prevAtk0=0;const c=$('cprev');if(!c)return;
+ c.onclick=()=>{prevAtk0=performance.now();prevAtk=prevAtk0+1450};
  const tok=++prevTok,g=c.getContext('2d');
  const loop=t=>{if(tok!==prevTok||!c.isConnected)return;
   if(!document.hidden){
    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
    g.setTransform(c.width/92,0,0,c.width/92,c.width/2,c.height/2+2);
    const atk=t<prevAtk;
-   drawChar(g,prevChar,CALM?0:t,atk?-14:0,0,false,atk?'attack':'idle');
+   drawChar(g,prevChar,CALM?0:t,atk?-14:0,0,false,atk?'attack':'idle',atk?{atkEl:t-prevAtk0}:null);
   }
   requestAnimationFrame(loop)};
  requestAnimationFrame(loop)}
@@ -1914,26 +1914,26 @@ function drawSimba(g,t,arm,look){
  P(or,-7,-27,-3,-36,1,-28,5,-37,9,-28,13,-34,13,-25)}
 /* ---------- sprite karakter pixelated anime 60fps mulus, tenang & unik tiap karakter (gaya Bust-A-Move '99) ---------- */
 const PIXEL_CHARS=true;
-const PIX_CHAR=Array.from({length:16},(_,i)=>{const im=new Image();im.onload=()=>{if(typeof draw==='function'&&!document.hidden&&typeof me!=='undefined')draw(performance.now())};im.src='assets/chars/char-'+i+'.png?v=1.1.5';return im});
+const PIX_CHAR=Array.from({length:16},(_,i)=>{const im=new Image();im.onload=()=>{if(typeof draw==='function'&&!document.hidden&&typeof me!=='undefined')draw(performance.now())};im.src='assets/chars/char-'+i+'.png?v=1.1.6';return im});
 const PIX_GLOW=['rgba(79,214,138,','rgba(255,143,184,','rgba(217,160,102,','rgba(255,154,46,','rgba(160,140,255,','rgba(255,226,119,','rgba(150,225,255,','rgba(255,110,60,','rgba(190,90,255,','rgba(90,210,160,','rgba(255,110,150,','rgba(255,200,80,','rgba(255,170,70,','rgba(255,110,160,','rgba(255,40,70,','rgba(74,222,128,'];
-/* profil koreografi tenang & unik per karakter: tempo santai (ms), jeda berdiri natural (seq), gaya 60fps halus (st), kecepatan harmonik (sp), partikel (fx), dan apakah tampil samar saat idle (idleFx) */
+/* profil kepribadian & koreografi otentik per karakter (mood: cool | eerie | fierce | steady | graceful | agile | perky) */
 const CHAR_ANIM=[
- {ms:185,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'ninja',sp:.0048,fx:'leaf',idleFx:0},       // 0 Cika
- {ms:205,seq:[0,0,1,2,1,0,0,3,3,0,0,0],st:'witch',sp:.0036,fx:'petal',idleFx:1},      // 1 Momo
- {ms:185,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'archer',sp:.0046,fx:'wind',idleFx:0},      // 2 Tupi
- {ms:195,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'hero',sp:.0040,fx:'ember',idleFx:0},       // 3 Oyen
- {ms:225,seq:[0,0,0,1,2,1,0,0,0,3,3,0],st:'scholar',sp:.0030,fx:'rune',idleFx:1},     // 4 Wira
- {ms:190,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'idol',sp:.0044,fx:'star',idleFx:1},        // 5 Lili
- {ms:220,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'float_ice',sp:.0028,fx:'snow',idleFx:1},   // 6 Yuki
- {ms:210,seq:[0,0,1,0,2,0,0,0,3,3,0,0],st:'heavy_fire',sp:.0036,fx:'fire',idleFx:1},  // 7 Raka
- {ms:235,seq:[0,0,0,1,0,2,0,0,0,3,3,0],st:'shadow',sp:.0028,fx:'shadow',idleFx:1},    // 8 Noir
- {ms:215,seq:[0,0,1,0,2,0,0,0,3,3,0,0],st:'waddle',sp:.0038,fx:'shield',idleFx:0},    // 9 Kuro
- {ms:205,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'dancer',sp:.0035,fx:'spark',idleFx:1},     // 10 Dara
- {ms:240,seq:[0,0,0,1,0,2,0,0,0,3,3,0],st:'regal',sp:.0026,fx:'royal',idleFx:1},      // 11 Ratri
- {ms:210,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'jelly',sp:.0038,fx:'meow',idleFx:0},       // 12 Simba
- {ms:175,seq:[0,1,2,1,0,1,2,1,0,3,3,0],st:'hover_wing',sp:.0048,fx:'heart',idleFx:1}, // 13 Cupid
- {ms:215,seq:[0,0,1,0,2,0,0,0,3,3,0,0],st:'ghost',sp:.0032,fx:'laser',idleFx:1},      // 14 Sirna
- {ms:210,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'serpent',sp:.0034,fx:'emerald',idleFx:1}   // 15 Medusa
+ {ms:190,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'ninja',mood:'agile',fx:'leaf'},         // 0 Cika: ninja fokus & gesit
+ {ms:205,seq:[0,0,1,2,1,0,0,3,3,0,0,0],st:'witch',mood:'perky',fx:'petal'},        // 1 Momo: penyihir periang manis
+ {ms:190,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'archer',mood:'agile',fx:'wind'},        // 2 Tupi: pemanah sigap
+ {ms:205,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'hero',mood:'fierce',fx:'ember'},        // 3 Oyen: pendekar gagah mantap
+ {ms:240,seq:[0,0,0,1,2,1,0,0,0,3,3,0],st:'scholar',mood:'cool',fx:'rune'},        // 4 Wira: cendekia dingin & tenang
+ {ms:195,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'idol',mood:'perky',fx:'star'},          // 5 Lili: idola panggung periang
+ {ms:230,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'float_ice',mood:'cool',fx:'snow'},      // 6 Yuki: ratu salju anggun melayang
+ {ms:220,seq:[0,0,1,0,2,0,0,0,3,3,0,0],st:'heavy_fire',mood:'fierce',fx:'fire'},   // 7 Raka: jenderal api gagah & kokoh
+ {ms:245,seq:[0,0,0,1,0,2,0,0,0,3,3,0],st:'shadow',mood:'cool',fx:'shadow'},       // 8 Noir: raja bayangan dingin & elegan
+ {ms:220,seq:[0,0,1,0,2,0,0,0,3,3,0,0],st:'waddle',mood:'steady',fx:'shield'},     // 9 Kuro: kura-kura ramah & kokoh
+ {ms:210,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'dancer',mood:'graceful',fx:'spark'},    // 10 Dara: penari lemah gemulai
+ {ms:250,seq:[0,0,0,1,0,2,0,0,0,3,3,0],st:'regal',mood:'cool',fx:'royal'},         // 11 Ratri: ratu pasar malam agung
+ {ms:215,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'jelly',mood:'perky',fx:'meow'},         // 12 Simba: kucing gembul lucu
+ {ms:180,seq:[0,1,2,1,0,1,2,1,0,3,3,0],st:'hover_wing',mood:'perky',fx:'heart'},   // 13 Cupid: malaikat ceria terbang
+ {ms:225,seq:[0,0,1,0,2,0,0,0,3,3,0,0],st:'ghost',mood:'eerie',fx:'laser'},        // 14 Sirna: penjubah melayang dingin
+ {ms:220,seq:[0,0,1,2,1,0,0,0,3,3,0,0],st:'serpent',mood:'cool',fx:'emerald'}      // 15 Medusa: ratu ular dingin & licik
 ];
 /* ---------- Layer-2: VFX atribut independen (api, es, kembang api, sihir, laser) di titik jangkar tiap frame ---------- */
 const _ax=px=>-42+px*.65625,_ay=py=>-46+py*.65625;
@@ -2177,64 +2177,110 @@ function drawChar(g,id,t,arm,look,noGlow,pose,extra){
   if(md==='idle1'){fi=0}
   else if(md==='idle2'){fi=2}
   else if(md==='attack'){
+   // Gaya Bust-A-Move '99 sejati: 1x Charge mulus (F4) -> 1x Release mantap & TAHAN pose (F5) tanpa bolak-balik gelisah!
    if(anim){
-    const ph=(t/145)%2,s=ph>=1?1:0,u=ph%1,ease=Math.sin(u*Math.PI);
-    fi=4+s;
-    if(s===0){dx=-1.0*ease;dy=.8*ease;sx=1+.035*ease;sy=1-.035*ease;rot=-.035*ease}
-    else{dx=2.6*ease;dy=-1.5*ease;sx=1+.045*ease;sy=1-.02*ease;rot=.055*ease}
+    const m=cfg.mood,chgMs=(m==='agile'||m==='perky')?280:340;
+    const el=(extra&&extra.atkEl!=null)?extra.atkEl:(extra&&extra.atkT>0?Math.max(0,2200-extra.atkT):420);
+    if(el<chgMs){
+     fi=4;
+     const u=Math.min(1,el/chgMs),e=1-(1-u)*(1-u);
+     if(m==='cool'||m==='eerie'){
+      dx=-.5*e;dy=(cfg.st==='float_ice'||cfg.st==='ghost'?-1.8:0);sx=1+.008*e;sy=1-.008*e;
+     }else if(m==='fierce'||m==='steady'){
+      dx=-.9*e;dy=.5*e;sx=1+.02*e;sy=1-.02*e;rot=-.02*e;
+     }else{
+      dx=-.9*e;dy=.6*e;sx=1+.024*e;sy=1-.024*e;rot=-.025*e;
+     }
+    }else{
+     fi=5;
+     const ru=Math.min(1,(el-chgMs)/240),snap=1-(1-ru)*(1-ru)*(1-ru),kick=Math.sin(Math.min(1,ru)*Math.PI);
+     const floatY=(cfg.st==='float_ice'||cfg.st==='ghost'||cfg.st==='hover_wing')?(-2+Math.sin(t*.0032)*1.2):0;
+     if(m==='cool'){
+      // Dingin & elegan (Wira, Yuki, Noir, Ratri, Medusa): maju tipis berwibawa lalu TAHAN stabil tanpa squash kartun
+      dx=1.4*snap;dy=floatY;rot=.014*snap;
+     }else if(m==='eerie'){
+      // Sirna: melayang stabil menembak laser dengan getaran energi halus
+      dx=.8*snap+Math.sin(t*.06)*.35;dy=floatY-.5;
+     }else if(m==='fierce'||m==='steady'){
+      // Oyen, Raka, Kuro: dorongan kuat mantap sekali lalu kuda-kuda kokoh
+      dx=2.0*snap+.5*kick;dy=-.6*kick;sx=1+.02*kick;sy=1-.01*kick;rot=.028*snap;
+     }else if(m==='graceful'){
+      // Dara: ayunan kembang api anggun tanpa loncatan kasar
+      dx=1.4*snap;dy=-.8*kick;rot=.032*snap;
+     }else{
+      // Cika, Tupi, Momo, Lili, Simba, Cupid: lincah/ceria tapi tetap terkendali & mulus
+      dx=1.8*snap+.6*kick;dy=floatY-1.1*kick;sx=1+.025*kick;sy=1-.015*kick;rot=.032*snap;
+     }
+    }
    }else{fi=5}
   }else if(md==='scared'){
    if(anim){
-    fi=6+(((t/115)|0)&1);
-    dx=Math.sin(t*.042)*1.9;
-    dy=-Math.abs(Math.sin(t*.020))*1.2+.5;
-    const sh=Math.sin(t*.030);
-    sx=.985+.02*sh;sy=.985-.02*sh;
-    rot=Math.sin(t*.028)*.035;
+    fi=6+(((t/120)|0)&1);
+    const cool=cfg.mood==='cool'||cfg.mood==='eerie';
+    dx=Math.sin(t*.040)*(cool?1.4:1.9);
+    dy=cool?0:(-Math.abs(Math.sin(t*.019))*.9+.4);
+    rot=Math.sin(t*.026)*(cool?.018:.030);
    }else{fi=6}
   }else if(md==='win'){
+   // Selebrasi menang sesuai sifat karakter (karakter dingin/garang TIDAK lompat-lompat seperti kelinci!)
    if(anim){
-    const w=t*.0072,hop=Math.abs(Math.sin(w)),land=Math.max(0,1-hop*3.2);
-    fi=hop>.35?5:3;
-    dy=-hop*6.5;
-    sx=1+land*.055-hop*.03;
-    sy=1-land*.05+hop*.045;
-    rot=Math.sin(w*.5)*.045;
+    const m=cfg.mood;
+    if(m==='cool'){
+     fi=3;dy=(cfg.st==='float_ice'?-2.2+Math.sin(t*.0032)*1.6:0);sx=1+Math.sin(t*.003)*.008;sy=1-Math.sin(t*.003)*.008;
+    }else if(m==='eerie'){
+     fi=3;dy=-2.8+Math.sin(t*.0038)*1.8;rot=Math.sin(t*.002)*.015;
+    }else if(m==='fierce'){
+     fi=3;const b=Math.sin(t*.0045);sx=1+b*.014;sy=1-b*.014;
+    }else if(m==='graceful'){
+     fi=3;const w=t*.004;dx=Math.sin(w)*1.4;dy=-Math.abs(Math.sin(w*2))*1.2;rot=Math.sin(w)*.032;
+    }else if(m==='steady'){
+     fi=3;const w=t*.006,hop=Math.abs(Math.sin(w));dy=-hop*2.4;rot=Math.sin(w*.5)*.025;
+    }else{
+     const w=t*.0068,hop=Math.abs(Math.sin(w)),land=Math.max(0,1-hop*3.2);
+     fi=hop>.4?5:3;dy=-hop*(m==='perky'?5.4:4.2);sx=1+land*.04-hop*.022;sy=1-land*.038+hop*.032;rot=Math.sin(w*.5)*.035;
+    }
    }else{fi=3}
   }else{
-   // IDLE tenang, mantap menapak, dengan nuansa khas halus tiap karakter
+   // IDLE terkunci fase (phase-locked) dengan tempo frame sprite agar 100% mulus & sinkron seperti Bust-A-Move '99
    const seq=cfg.seq;
    fi=anim?seq[((t/cfg.ms)|0)%seq.length]:0;
    if(anim){
-    const w=t*cfg.sp,s1=Math.sin(w),c1=Math.cos(w),s2=Math.sin(w*2),b2=Math.abs(s1);
+    const w=(t/(cfg.ms*4))*6.283185,s1=Math.sin(w),c1=Math.cos(w),s2=Math.sin(w*2),b2=Math.abs(s1);
     switch(cfg.st){
-     case'ninja':dy=-b2*.9;sx=1+.016*(1-b2);sy=1-.016*(1-b2);rot=.015+s1*.014;break;
-     case'witch':dx=s1*.9;dy=s2*.5;sx=1+.014*c1;sy=1-.014*c1;rot=s1*.022;break;
-     case'archer':dy=-b2*1.0;sx=1+.015*(1-b2);sy=1-.015*(1-b2);rot=s1*.014;break;
-     case'hero':sx=1+.018*s1;sy=1-.018*s1;rot=c1*.010;break;
-     case'scholar':dy=-.5+s1*.7;sx=1+.010*c1;sy=1-.010*c1;rot=s1*.012;break;
-     case'idol':dx=s1*1.1;dy=-Math.abs(s2)*.9;sx=1+.016*(1-Math.abs(s2));sy=1-.014*(1-Math.abs(s2));rot=s1*.026;break;
-     case'float_ice':dy=-2.0+s1*1.8;dx=Math.cos(w*.5)*.8;sx=1+.010*c1;sy=1-.010*c1;rot=Math.sin(w*.5)*.018;break;
-     case'heavy_fire':sx=1+.020*s1;sy=1-.020*s1;rot=c1*.009;break;
-     case'shadow':dy=-.6+s1*.8;sx=1+.012*s1;sy=1-.012*s1;rot=Math.sin(w*.5)*.014;break;
-     case'waddle':dx=s1*.9;dy=-Math.abs(c1)*.7;sx=1+.016*b2;sy=1-.016*b2;rot=s1*.028;break;
-     case'dancer':dx=s1*1.1;dy=-.6*s2;sx=1+.012*c1;sy=1-.012*c1;rot=Math.sin(w+.55)*.030;break;
-     case'regal':sx=1+.011*s1;sy=1-.011*s1;rot=Math.sin(w*.5)*.010;break;
-     case'jelly':dy=-b2*.7;sx=1+.025*c1;sy=1-.025*c1;rot=s1*.018;break;
-     case'hover_wing':dy=-2.4+s1*2.2;dx=Math.sin(w*.5)*.9;sx=1+.014*s1;sy=1-.014*s1;rot=Math.sin(w*.5)*.024;break;
-     case'ghost':dy=-2.0+s1*1.9;dx=Math.cos(w*.7)*.8;sx=1+.010*c1;sy=1-.010*c1;rot=Math.sin(w*.7)*.020;break;
-     case'serpent':dx=s1*1.0;dy=s2*.5;sx=1+.014*c1;sy=1-.014*c1;rot=-s1*.024;break;
+     case'ninja':dy=-b2*.6;sx=1+.011*(1-b2);sy=1-.011*(1-b2);rot=.010+s1*.009;break;
+     case'witch':dx=s1*.75;dy=s2*.35;sx=1+.011*c1;sy=1-.011*c1;rot=s1*.018;break;
+     case'archer':dy=-b2*.7;sx=1+.011*(1-b2);sy=1-.011*(1-b2);rot=s1*.010;break;
+     case'hero':sx=1+.013*s1;sy=1-.013*s1;break;
+     case'scholar':sx=1+.006*c1;sy=1-.006*c1;break;
+     case'idol':dx=s1*.95;dy=-Math.abs(s2)*.7;sx=1+.012*(1-Math.abs(s2));sy=1-.011*(1-Math.abs(s2));rot=s1*.022;break;
+     case'float_ice':dy=-1.8+s1*1.5;dx=Math.cos(w*.5)*.55;rot=Math.sin(w*.5)*.012;break;
+     case'heavy_fire':sx=1+.014*s1;sy=1-.014*s1;break;
+     case'shadow':sx=1+.007*s1;sy=1-.007*s1;rot=Math.sin(w*.5)*.008;break;
+     case'waddle':dx=s1*.65;dy=-Math.abs(c1)*.45;sx=1+.011*b2;sy=1-.011*b2;rot=s1*.020;break;
+     case'dancer':dx=s1*.9;dy=-.45*s2;sx=1+.009*c1;sy=1-.009*c1;rot=Math.sin(w+.55)*.024;break;
+     case'regal':sx=1+.006*s1;sy=1-.006*s1;break;
+     case'jelly':dy=-b2*.55;sx=1+.019*c1;sy=1-.019*c1;rot=s1*.014;break;
+     case'hover_wing':dy=-2.2+s1*1.9;dx=Math.sin(w*.5)*.75;rot=Math.sin(w*.5)*.018;break;
+     case'ghost':dy=-1.8+s1*1.5;dx=Math.cos(w*.5)*.6;rot=Math.sin(w*.5)*.012;break;
+     case'serpent':dx=s1*.65;sx=1+.007*c1;sy=1-.007*c1;rot=-s1*.016;break;
     }
-    // condong bidikan super tipis (maks ~1,3 derajat) agar terasa hidup tapi tidak mengganggu
-    rot+=lk*.022;
-    // reaksi menembak halus: anggukan/rekoil kecil tanpa melompat atau memotong frame
+    const m=cfg.mood;
+    // condong bidikan super halus hanya untuk karakter aktif (karakter dingin tetap tegak berwibawa)
+    rot+=lk*(m==='cool'||m==='eerie'?.008:.018);
+    // reaksi menembak sesuai sifat karakter
     if(shotT>0){
      const u=1-shotT/220,k=Math.sin(u*Math.PI);
-     dy-=1.4*k;sy+=.03*k;sx-=.02*k;rot+=lk*.025*k;
+     if(m==='cool'||m==='eerie'){dy-=.45*k;sy+=.01*k}
+     else{dy-=1.1*k;sy+=.022*k;sx-=.015*k;rot+=lk*.018*k}
     }else if(joyT>0){
-     // selebrasi kombo/rontokan besar: satu loncatan ceria yang rapi
+     // reaksi kombo besar sesuai sifat: karakter dingin/garang tampilkan pose keren F3 tanpa loncat-loncat!
      const u=1-Math.min(1,joyT/700),hop=Math.sin(u*Math.PI);
-     fi=3;dy-=hop*5.2;sx-=.025*hop;sy+=.035*hop;
+     fi=3;
+     if(m==='cool'||m==='fierce'){sx+=.008*hop;sy-=.008*hop}
+     else if(m==='eerie'){dy-=2.0*hop}
+     else if(m==='graceful'){dx+=Math.sin(u*3.14)*1.2;dy-=1.2*hop}
+     else if(m==='steady'){dy-=2.0*hop}
+     else{dy-=hop*(m==='perky'?4.4:3.2);sx-=.02*hop;sy+=.028*hop}
     }
    }
   }
@@ -2348,7 +2394,7 @@ function mascot(g,b,t,look){g.save();g.translate(SX-108,DEK_Y+4);
  if(b.aura>0){const a=Math.min(1,b.aura/500),gr=g.createRadialGradient(0,0,8,0,0,48);gr.addColorStop(0,'rgba(255,230,110,'+.75*a+')');gr.addColorStop(1,'rgba(53,194,143,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,48,0,7);g.fill();
   if(!CALM){g.strokeStyle='rgba(255,244,168,'+a+')';g.lineWidth=2.5;const st=((t/120)|0)*120;for(let i=0;i<8;i++){const x=-34+i*10,y=30-(st/5+i*29)%72;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-12);g.stroke()}}}
  const o=outcome(b);
- const attacking=(b.atkT>0||b.aura>0);
+ const attacking=b.atkT>0;
  const scared=(o<0||b.hurtT>0||b.flash>0||b.frozen>0||b.wobble>0||b.dark>0||b.love>0||b.terror>0||overflowSoon(b));
  const pose=o>0?'win':o<0?'scared':attacking?'attack':scared?'scared':'idle';
  if(o>0&&!CALM){const st=((t/200)|0)*200;for(let i=0;i<4;i++){const q=st/300+i*1.57;g.fillStyle='#ffe277';g.beginPath();g.arc(Math.cos(q)*32,-4+Math.sin(q)*28,2.6,0,7);g.fill()}}
